@@ -216,24 +216,14 @@ export function render(id, box, c, ctx) {
             const fill = new St.Widget({height: 7, style: `border-radius: 4px; background-color: ${c.accent};`});
             track.add_child(fill); item.add_child(track); tracks.push({value, fill});
         }
-        let previous = null, tick = 0;
-        const read = file => {const [, bytes] = GLib.file_get_contents(file); return new TextDecoder().decode(bytes);};
         const update = () => {
-            if (tick++ % 3) return;
-            try {
-                const cpu = read('/proc/stat').split('\n')[0].trim().split(/\s+/).slice(1, 9).map(Number);
-                const total = cpu.reduce((a, b) => a + b, 0), idle = cpu[3] + cpu[4];
-                const mem = read('/proc/meminfo');
-                const all = Number(mem.match(/MemTotal:\s+(\d+)/)[1]), available = Number(mem.match(/MemAvailable:\s+(\d+)/)[1]);
-                const usage = previous && total > previous.total ? Math.round(100 * (1 - (idle - previous.idle) / (total - previous.total))) : 0;
-                previous = {total, idle};
-                [usage, Math.round((all - available) / all * 100)].forEach((n, i) => {
-                    const value = Math.max(0, Math.min(100, n)); tracks[i].value.text = `${value}%`;
-                    tracks[i].fill.width = Math.max(1, (c.width - c.padding * 2 - 20) / 2 * value / 100);
-                });
-                const hours = Math.floor(Number(read('/proc/uptime').split(' ')[0]) / 3600);
-                uptime.text = `↑ ${hours}h uptime`;
-            } catch {uptime.text = 'Unavailable';}
+            const state = ctx.owner._performance.state;
+            [state.cpu?.usage ?? null, state.memory?.percent ?? null].forEach((value, i) => {
+                const percent = value === null ? 0 : Math.max(0, Math.min(100, value));
+                tracks[i].value.text = value === null ? '—' : `${Math.round(percent)}%`;
+                tracks[i].fill.width = Math.max(1, (c.width - c.padding * 2 - 20) / 2 * percent / 100);
+            });
+            uptime.text = Number.isFinite(state.uptime) ? `↑ ${Math.floor(state.uptime / 3600)}h uptime` : 'Measuring…';
         };
         update(); ctx.updates.push(update);
     }

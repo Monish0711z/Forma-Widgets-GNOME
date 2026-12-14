@@ -50,6 +50,7 @@ import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 export default class Test extends Forma {
     enable() {
+        global.context.unsafe_mode = true;
         super.enable();
         GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 6, () => {
             Main.overview.hide();

@@ -187,6 +187,18 @@ def run(evaluate, screenshot, log):
         evaluate("Array.from(global.forma._previews).some(p=>p.mapped && p.get_first_child().scale_x===p.get_first_child().scale_y)")
         screenshot("widgets-overview.png")
         evaluate("Main.overview.hide();true")
+        # Repeated reloads exercise explicit signal, grid, menu and reference cleanup.
+        for _ in range(2):
+            evaluate("global.forma._settings.set_boolean('locked',false);true")
+            time.sleep(0.3)
+            evaluate("global.forma._guides.length>0 && global.forma._widgetSignals.size>0")
+            evaluate("global.retiredMetrics=global.forma._performance;global.forma.disable();true")
+            evaluate("['_settings','_layer','_indicator','_mouse','_show','_edit','_resizeToggle','_panelToggle','_widgetSignals'].every(key=>global.forma[key]===null) && global.forma._guides.length===0 && global.retiredMetrics.cancel.is_cancelled() && global.retiredMetrics.timer===null")
+            time.sleep(0.1)
+            evaluate("global.forma.enable();true")
+            time.sleep(0.4)
+            evaluate("global.forma._layer.mapped && global.forma._guides.length>0 && global.forma._widgetSignals.size>0")
+        print('WIDGET_GUIDE_SIGNAL_AND_REFERENCE_CLEANUP_RELOAD_OK', flush=True)
         print('NATIVE_PANEL_AUTO_MERGE_DOCK_OWNERSHIP_AND_RESTORE_OK', flush=True)
         print('PILL_HOVER_CLICK_GRADIENT_FULLSCREEN_BOTH_AUTOHIDE_MODES_OK', flush=True)
     finally:

@@ -6,8 +6,9 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {rgba} from './model.js';
+import {readText} from './fileIO.js';
 
-function places() {
+async function places(cancellable) {
     const items = new Map();
     function add(file, name, icon) {
         const uri = file.get_uri();
@@ -24,10 +25,10 @@ function places() {
         add(mount.get_root(), mount.get_name(), mount.get_symbolic_icon());
     for (const version of ['gtk-3.0', 'gtk-4.0']) {
         const path = GLib.build_filenamev([GLib.get_user_config_dir(), version, 'bookmarks']);
-        if (!GLib.file_test(path, GLib.FileTest.IS_REGULAR)) continue;
         try {
-            const [, bytes] = GLib.file_get_contents(path);
-            for (const line of new TextDecoder().decode(bytes).split('\n')) {
+            const contents = await readText(path, cancellable);
+            if (contents === null) continue;
+            for (const line of contents.split('\n')) {
                 const [uri, ...name] = line.trim().split(' ');
                 if (GLib.uri_parse_scheme(uri)) add(Gio.File.new_for_uri(uri), name.join(' '), folder);
             }
@@ -47,18 +48,29 @@ export class PillSearch {
                 '; border: 1px solid ' + rgba(palette.foreground, 15) + ';'});
         layer.add_child(this.popup);
         const input = entry.clutter_text;
-        input.connect('key-focus-in', () => {
+        this.apps = [];
+        this.places = [];
+        this.inputSignals = [];
+        const connect = (signal, callback) => this.inputSignals.push(input.connect(signal, callback));
+        connect('key-focus-in', () => {
             this.apps = Shell.AppSystem.get_default().get_installed().filter(info => info.should_show())
                 .map(info => ({name: info.get_display_name(), detail: 'Application', icon: info.get_icon(),
                     app: info, keywords: (info.get_keywords() ?? []).join(' ')}));
-            this.places = places();
+            this.placesCancel?.cancel();
+            const cancel = new Gio.Cancellable();
+            this.placesCancel = cancel;
+            places(cancel).then(items => {
+                if (this.destroyed || cancel.is_cancelled()) return;
+                this.places = items;
+                if (input.has_key_focus()) this.update();
+            });
             this.update();
         });
-        input.connect('text-changed', () => {
+        connect('text-changed', () => {
             if (input.has_key_focus()) this.update();
         });
-        input.connect('activate', () => this.activate(this.index));
-        input.connect('key-press-event', (_actor, event) => {
+        connect('activate', () => this.activate(this.index));
+        connect('key-press-event', (_actor, event) => {
             const key = event.get_key_symbol();
             if (key === Clutter.KEY_Escape) {
                 this.dismiss();
@@ -142,7 +154,20 @@ export class PillSearch {
     }
 
     destroy() {
+        if (this.destroyed) return;
+        this.destroyed = true;
+        this.placesCancel?.cancel();
+        this.placesCancel = null;
+        for (const signal of this.inputSignals) this.entry.clutter_text.disconnect(signal);
+        this.inputSignals = [];
         global.stage.disconnect(this.focusId);
+        this.focusId = null;
         this.popup.destroy();
+        this.popup = null;
+        this.entry = null;
+        this.apps = [];
+        this.places = [];
+        this.items = [];
+        this.rows = [];
     }
 }

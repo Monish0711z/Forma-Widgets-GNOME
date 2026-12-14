@@ -36,6 +36,7 @@ export default class FormaExtension extends Extension {
             this._settings.set_int('design-version', 2);
         }
         this._updates = []; this._cards = []; this._menus = [];
+        this._widgetSignals = new Map();
         this._month = 0; this._dragging = false;
         this._calendarBack = false; this._calendarFlip = false; this._calendarClick = null;
         this._pendingBuild = false;
@@ -201,10 +202,10 @@ export default class FormaExtension extends Extension {
         if (this._calendarFlip) {this._pendingBuild = true; return;}
         if (this._dragging || this._stopping || !Main.layoutManager.primaryMonitor) return;
         this._updates = [];
+        this._disconnectWidgetSignals();
         for (const frame of this._resizeFrames) frame.destroy();
         this._resizeFrames = [];
-        for (const guide of this._guides ?? []) guide.destroy();
-        this._guides = [];
+        this._clearGuides();
         for (const menu of this._menus) menu.destroy();
         this._menus = [];
         for (const card of this._cards) card.destroy();
@@ -326,7 +327,7 @@ export default class FormaExtension extends Extension {
                 this._makeMovable(actor, id, c);
                 if (this._focusId === id) actor.grab_key_focus();
             }
-            actor.connect('captured-event', (_actor, event) => {
+            this._connectWidget(actor, 'captured-event', (_actor, event) => {
                 if (!edit && event.type() === Clutter.EventType.BUTTON_RELEASE && event.get_button() === 1) {
                     this._lastClick = {id, at: Date.now()};
                     if (c.playful && this._settings.get_boolean('playful')) {
@@ -335,7 +336,7 @@ export default class FormaExtension extends Extension {
                 }
                 return Clutter.EVENT_PROPAGATE;
             });
-            actor.connect('button-release-event', (_actor, event) => {
+            this._connectWidget(actor, 'button-release-event', (_actor, event) => {
                 if (event.get_button() !== 1 || edit) return Clutter.EVENT_PROPAGATE;
                 if (id === 'analog') updateConfig(this._settings, id, {shape: c.shape === 'flower' ? 'rounded' : 'flower'});
                 else if (id === 'clock') updateConfig(this._settings, id, {expanded: !c.expanded});
@@ -349,7 +350,7 @@ export default class FormaExtension extends Extension {
                 }
                 return Clutter.EVENT_PROPAGATE;
             });
-            if (id === 'calendar') actor.connect('key-press-event', (_actor, event) => {
+            if (id === 'calendar') this._connectWidget(actor, 'key-press-event', (_actor, event) => {
                 if (!edit && global.stage.get_key_focus() === actor && [Clutter.KEY_Return, Clutter.KEY_space].includes(event.get_key_symbol())) {
                     this._flipCalendar(actor); return Clutter.EVENT_STOP;
                 }
@@ -403,11 +404,34 @@ export default class FormaExtension extends Extension {
         return Math.min(1, (monitor.width - 48) / width, (monitor.height - 64) / (680 + extra));
     }
 
+    _connectWidget(actor, signal, callback) {
+        if (!this._widgetSignals.has(actor)) {
+            this._widgetSignals.set(actor, []);
+            // Forget actors that are destroyed independently of a full rebuild.
+            const destroyId = actor.connect('destroy', () => this._widgetSignals?.delete(actor));
+            this._widgetSignals.get(actor).push(destroyId);
+        }
+        const id = actor.connect(signal, callback);
+        this._widgetSignals.get(actor).push(id);
+        return id;
+    }
+
+    _disconnectWidgetSignals() {
+        for (const [actor, ids] of this._widgetSignals ?? [])
+            for (const id of ids) actor.disconnect(id);
+        this._widgetSignals?.clear();
+    }
+
+    _clearGuides() {
+        for (const guide of this._guides ?? []) guide.destroy();
+        this._guides = [];
+    }
+
     _drawGrid() {
         for (const monitor of Main.layoutManager.monitors) {
             if (this._settings.get_boolean('snap')) {
                 const grid = new St.DrawingArea({x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height});
-                grid.connect('repaint', area => {
+                this._connectWidget(grid, 'repaint', area => {
                     const cr = area.get_context();
                     cr.setSourceRGBA(1, 1, 1, 0.18); cr.setLineWidth(1);
                     for (let x = GRID.x; x <= monitor.width - GRID.margin; x += GRID.size) {
@@ -502,7 +526,7 @@ export default class FormaExtension extends Extension {
                 menu.addAction(label, () => this._reorderPanel(id, delta));
         }
         menu.addAction('Hide widget', () => updateConfig(this._settings, id, {enabled: false}));
-        actor.connect('button-press-event', (_a, event) => {
+        this._connectWidget(actor, 'button-press-event', (_a, event) => {
             if (event.get_button() === 3) {menu.toggle(); return Clutter.EVENT_STOP;}
             return Clutter.EVENT_PROPAGATE;
         });
@@ -516,7 +540,7 @@ export default class FormaExtension extends Extension {
             layout_manager: new Clutter.FixedLayout()});
         handle.set_position((c.width - 44) / 2, 5);
         overlay.add_child(handle); actor.add_child(overlay);
-        actor.connect('captured-event', (_a, event) => {
+        this._connectWidget(actor, 'captured-event', (_a, event) => {
             if (event.type() !== Clutter.EventType.BUTTON_PRESS || event.get_button() !== 1 || this._move)
                 return Clutter.EVENT_PROPAGATE;
             const [pointerX, pointerY] = event.get_coords();
@@ -530,8 +554,8 @@ export default class FormaExtension extends Extension {
             actor.grab_key_focus();
             return Clutter.EVENT_STOP;
         });
-        actor.connect('event', (_a, event) => this._move?.actor === actor ? this._moveEvent(event) : Clutter.EVENT_PROPAGATE);
-        actor.connect('scroll-event', (_a, event) => {
+        this._connectWidget(actor, 'event', (_a, event) => this._move?.actor === actor ? this._moveEvent(event) : Clutter.EVENT_PROPAGATE);
+        this._connectWidget(actor, 'scroll-event', (_a, event) => {
             if (this._move) return Clutter.EVENT_STOP;
             const direction = event.get_scroll_direction();
             if (![Clutter.ScrollDirection.UP, Clutter.ScrollDirection.DOWN].includes(direction)) return Clutter.EVENT_PROPAGATE;
@@ -541,7 +565,7 @@ export default class FormaExtension extends Extension {
             if (pos) this._savePlacement(id, pos, {scale});
             return Clutter.EVENT_STOP;
         });
-        actor.connect('key-press-event', (_a, event) => {
+        this._connectWidget(actor, 'key-press-event', (_a, event) => {
             if (this._move) return Clutter.EVENT_STOP;
             const step = (this._settings.get_boolean('snap') ? GRID.size : 2) *
                 (event.get_state() & Clutter.ModifierType.SHIFT_MASK ? 4 : 1);
@@ -718,6 +742,8 @@ export default class FormaExtension extends Extension {
         for (const preview of this._previews) preview.destroy();
         this._calendarFlip = false;
         this._finishMove(false);
+        this._disconnectWidgetSignals();
+        this._clearGuides();
         global.workspace_manager.disconnectObject(this);
         global.window_manager.disconnectObject(this);
         global.stage.disconnectObject(this);
@@ -737,9 +763,32 @@ export default class FormaExtension extends Extension {
         this._panel?.destroy(); this._panel = null;
         this._nativePanel?.destroy();
         this._nativePanel = null;
-        this._guides = [];
-        this._layer?.destroy(); this._indicator?.destroy();
-        this._settings = this._layer = this._indicator = this._weather = this._wallpaper = this._media = this._mouse = this._show = this._edit = null;
-        this._updates = this._cards = this._menus = [];
+        // These menu items are also children of the indicator menu. Destroy
+        // them explicitly before the parent and release all owned references.
+        this._show?.destroy();
+        this._show = null;
+        this._edit?.destroy();
+        this._edit = null;
+        this._resizeToggle?.destroy();
+        this._resizeToggle = null;
+        this._panelToggle?.destroy();
+        this._panelToggle = null;
+        this._layer?.destroy();
+        this._layer = null;
+        this._indicator?.destroy();
+        this._indicator = null;
+        this._settings = null;
+        this._mouse = null;
+        this._weather = null;
+        this._wallpaper = null;
+        this._media = null;
+        this._lyrics = null;
+        this._performance = null;
+        this._injections = null;
+        this._previews = null;
+        this._widgetSignals = null;
+        this._updates = [];
+        this._cards = [];
+        this._menus = [];
     }
 }

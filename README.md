@@ -141,6 +141,7 @@ node qa/model.mjs
 node qa/pill.mjs
 node qa/color.mjs
 node qa/data.mjs
+gjs -m qa/async-io.js
 glib-compile-schemas --strict --dry-run schemas
 ```
 

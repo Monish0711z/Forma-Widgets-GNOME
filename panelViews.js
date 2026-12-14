@@ -53,10 +53,11 @@ export function renderDashboard(id, box, c, ctx) {
         info.add_child(text(GLib.get_os_info('NAME') ?? 'Linux', 'forma-body'));
         info.add_child(text('GNOME · Forma', 'forma-small'));
         const uptime = text('', 'forma-small'); info.add_child(uptime); line.add_child(info); box.add_child(line);
-        const update = () => {try {const [, bytes] = GLib.file_get_contents('/proc/uptime');
-            const minutes = Math.floor(Number(new TextDecoder().decode(bytes).split(' ')[0]) / 60);
-            uptime.text = `Up ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-        } catch {uptime.text = 'Your desktop companion';}};
+        const update = () => {
+            const seconds = ctx.owner._performance.state.uptime;
+            const minutes = Number.isFinite(seconds) ? Math.floor(seconds / 60) : null;
+            uptime.text = minutes === null ? 'Your desktop companion' : `Up ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+        };
         update(); ctx.updates.push(update); return true;
     }
     if (id === 'system') {
@@ -70,13 +71,14 @@ export function renderDashboard(id, box, c, ctx) {
                 if(state.value!==null){ink(cr,c.accent);cr.arc(w/2,h/2,r,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.max(0.001,state.value)/100);cr.stroke();}});
             host.add_child(ring);const value=text('—','forma-small');value.x_align=value.y_align=Clutter.ActorAlign.CENTER;host.add_child(value);box.add_child(host);tracks.push({state,value,ring});
         }
-        let previous=null;
-        const update=()=>{try {const read=path=>{const [,bytes]=GLib.file_get_contents(path);return new TextDecoder().decode(bytes);};
-            const cpu=read('/proc/stat').split('\n')[0].trim().split(/\s+/).slice(1,9).map(Number),total=cpu.reduce((a,b)=>a+b,0),idle=cpu[3]+cpu[4];
-            const memory=read('/proc/meminfo'),all=Number(memory.match(/MemTotal:\s+(\d+)/)[1]),available=Number(memory.match(/MemAvailable:\s+(\d+)/)[1]);
-            const usage=previous&&total>previous.total?Math.max(0,Math.min(100,100*(1-(idle-previous.idle)/(total-previous.total)))):null;previous={total,idle};
-            [usage,100*(all-available)/all].forEach((n,i)=>{tracks[i].state.value=n;tracks[i].value.text=n===null?'—':`${Math.round(n)}%`;tracks[i].ring.queue_repaint();});
-        }catch{}}
+        const update = () => {
+            const metrics = ctx.owner._performance.state;
+            [metrics.cpu?.usage ?? null, metrics.memory?.percent ?? null].forEach((value, i) => {
+                tracks[i].state.value = value;
+                tracks[i].value.text = value === null ? '—' : `${Math.round(value)}%`;
+                tracks[i].ring.queue_repaint();
+            });
+        };
         update();ctx.updates.push(update);return true;
     }
     return false;
