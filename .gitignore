@@ -1,0 +1,8 @@
+*.zip
+schemas/gschemas.compiled
+__pycache__/
+*.pyc
+qa/*.png
+qa/*.log
+qa/v1/
+qa/adaptive-fixture.xml

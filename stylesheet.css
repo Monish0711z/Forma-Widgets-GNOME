@@ -1,0 +1,76 @@
+.forma-kicker { font-size: 13px; font-weight: 500; }
+.forma-small { font-size: 12px; font-weight: 400; }
+.forma-body { font-size: 15px; }
+.forma-title { font-size: 25px; font-weight: 500; letter-spacing: -0.6px; }
+.forma-stacked { font-size: 86px; font-weight: 500; letter-spacing: -5px; }
+.forma-clock-date { font-size: 14px; font-weight: 400; }
+.forma-countdown { font-size: 46px; font-weight: 500; letter-spacing: -2px; }
+.forma-temperature { font-size: 64px; font-weight: 500; letter-spacing: -3px; }
+.forma-day { font-size: 13px; font-weight: 400; }
+.forma-note { font-size: 23px; font-weight: 400; letter-spacing: -0.5px; }
+.forma-control { padding: 6px 12px; border-radius: 22px; font-size: 12px; font-weight: 500; transition-duration: 150ms; }
+.forma-control:hover { box-shadow: inset 0px 0px 0px 1px rgba(128,128,128,0.25); }
+.forma-control:focus { box-shadow: inset 0px 0px 0px 2px rgba(128,128,128,0.5); }
+.forma-attribution { font-size: 9px; }
+.forma-media-title { font-size: 22px; font-weight: 500; letter-spacing: -0.5px; }
+.forma-media-status { font-size: 9px; font-weight: 600; letter-spacing: 1.5px; }
+.forma-media-album { font-size: 11px; }
+.forma-drag-handle { font-size: 20px; padding: 3px 16px; border-radius: 20px; background-color: rgba(255,255,255,0.55); }
+.forma-arrange-hint { font-size: 12px; padding: 5px 12px; border-radius: 12px; color: white; background-color: rgba(20,20,25,0.85); }
+.forma-widget-panel { padding: 16px; spacing: 10px; border-radius: 28px; border: 1px solid rgba(128,128,128,0.12); }
+.forma-panel-header { font-size: 12px; spacing: 8px; }
+.forma-panel-nav { padding: 2px 8px 4px; border-radius: 10px 10px 0 0; }
+.forma-panel-nav:hover { background-color: rgba(128,128,128,0.1); }
+.forma-panel-nav:focus { box-shadow: inset 0 0 0 2px rgba(128,128,128,0.35); }
+.forma-panel-close { border-radius: 18px; padding: 2px 10px; background-color: rgba(128,128,128,0.08); font-size: 20px; }
+.forma-panel-close:hover { background-color: rgba(128,128,128,0.25); }
+.forma-panel-tab { padding: 3px 10px; border-radius: 28px; font-size: 12px; border: 1px solid rgba(128,128,128,0.16); }
+.forma-panel-empty { padding: 24px; font-size: 14px; }
+.forma-dashboard-temperature { font-size: 34px; font-weight: 600; }
+.forma-dashboard-hour { font-size: 40px; }
+.forma-dashboard-dots { font-size: 18px; letter-spacing: 3px; }
+.forma-resize-frame { border: 1px dashed; border-radius: 8px; }
+.forma-resize-edge { border-radius: 4px; }
+.forma-resize-corner { border-radius: 6px; border: 2px solid white; }
+.forma-resize-edge:hover, .forma-resize-corner:hover { box-shadow: 0 0 4px 1px rgba(255,255,255,0.7); }
+.forma-resize-size { border-radius: 8px; padding: 3px 7px; font-size: 11px; color: white; background-color: rgba(20,20,25,0.8); }
+
+.forma-pill-digits { font-size: 15px; font-weight: 600; letter-spacing: -0.3px; }
+
+#panel.forma-native-panel { background-color: transparent; background-image: none; box-shadow: none; border-radius: 12px; color: inherit; }
+
+#panel.forma-native-panel .panel-button { color: inherit; text-shadow: none; icon-shadow: none; }
+
+#panel.forma-native-panel { height: 38px; }
+#panel.forma-native-panel .forma-panel-header .forma-panel-nav { padding: 5px 9px; }
+#panel.forma-native-panel .panel-button { padding-left: 6px; padding-right: 6px; }
+
+#panel.forma-native-panel .panel-button:hover,
+#panel.forma-native-panel .panel-button:focus,
+#panel.forma-native-panel .panel-button:active,
+#panel.forma-native-panel .panel-button:checked {
+    background-color: rgba(128,128,128,0.18);
+    background-image: none;
+    color: inherit;
+    box-shadow: none;
+    border-color: transparent;
+}
+#panel.forma-native-panel .panel-button .system-status-icon { color: inherit; icon-shadow: none; }
+
+.forma-pill-controls { spacing: 0; padding: 0 6px; font-size: 12px; border-radius: 16px; }
+.forma-pill-controls .panel-button { color: inherit; padding: 0 3px; border-radius: 16px; text-shadow: none; icon-shadow: none; }
+.forma-pill-controls .panel-button:hover,
+.forma-pill-controls .panel-button:focus,
+.forma-pill-controls .panel-button:active,
+.forma-pill-controls .panel-button:checked { background-color: rgba(128,128,128,0.18); background-image: none; color: inherit; box-shadow: none; }
+.forma-pill-controls .system-status-icon { padding: 0 4px; icon-size: 16px; color: inherit; icon-shadow: none; }
+
+.forma-pill-controls .panel-status-indicators-box { spacing: 0; }
+
+.forma-pill-search { border-radius: 16px; border: 1px solid transparent; padding: 0 10px; font-size: 13px; box-shadow: none; }
+.forma-pill-search:focus { border-color: rgba(128,128,128,0.55); }
+.forma-pill-search StLabel, .forma-pill-search StIcon { color: inherit; }
+
+.forma-results { border-radius: 20px; padding: 7px; spacing: 2px; font-size: 13px; }
+.forma-result { padding: 9px 12px; border-radius: 13px; }
+.forma-result:hover { background-color: rgba(128,128,128,0.14); }

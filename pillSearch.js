@@ -1,0 +1,147 @@
+import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Shell from 'gi://Shell';
+import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {rgba} from './model.js';
+
+function places() {
+    const items = new Map();
+    function add(file, name, icon) {
+        const uri = file.get_uri();
+        if (!items.has(uri))
+            items.set(uri, {name: name || file.get_basename(), icon, uri, detail: file.get_parse_name()});
+    }
+    const folder = Gio.ThemedIcon.new('folder-symbolic');
+    add(Gio.File.new_for_path(GLib.get_home_dir()), 'Home', Gio.ThemedIcon.new('user-home-symbolic'));
+    for (let i = 0; i < GLib.UserDirectory.N_DIRECTORIES; i++) {
+        const path = GLib.get_user_special_dir(i);
+        if (path) add(Gio.File.new_for_path(path), null, folder);
+    }
+    for (const mount of Gio.VolumeMonitor.get().get_mounts())
+        add(mount.get_root(), mount.get_name(), mount.get_symbolic_icon());
+    for (const version of ['gtk-3.0', 'gtk-4.0']) {
+        const path = GLib.build_filenamev([GLib.get_user_config_dir(), version, 'bookmarks']);
+        if (!GLib.file_test(path, GLib.FileTest.IS_REGULAR)) continue;
+        try {
+            const [, bytes] = GLib.file_get_contents(path);
+            for (const line of new TextDecoder().decode(bytes).split('\n')) {
+                const [uri, ...name] = line.trim().split(' ');
+                if (GLib.uri_parse_scheme(uri)) add(Gio.File.new_for_uri(uri), name.join(' '), folder);
+            }
+        } catch { /* Bookmarks may be replaced while the file is being read. */ }
+    }
+    return [...items.values()];
+}
+
+export class PillSearch {
+    constructor(entry, layer, palette, canOpen) {
+        this.entry = entry;
+        this.palette = palette;
+        this.canOpen = canOpen;
+        this.popup = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, visible: false,
+            reactive: true, style_class: 'forma-results',
+            style: 'background-color: ' + rgba(palette.panel, 97) + '; color: ' + palette.foreground +
+                '; border: 1px solid ' + rgba(palette.foreground, 15) + ';'});
+        layer.add_child(this.popup);
+        const input = entry.clutter_text;
+        input.connect('key-focus-in', () => {
+            this.apps = Shell.AppSystem.get_default().get_installed().filter(info => info.should_show())
+                .map(info => ({name: info.get_display_name(), detail: 'Application', icon: info.get_icon(),
+                    app: info, keywords: (info.get_keywords() ?? []).join(' ')}));
+            this.places = places();
+            this.update();
+        });
+        input.connect('text-changed', () => {
+            if (input.has_key_focus()) this.update();
+        });
+        input.connect('activate', () => this.activate(this.index));
+        input.connect('key-press-event', (_actor, event) => {
+            const key = event.get_key_symbol();
+            if (key === Clutter.KEY_Escape) {
+                this.dismiss();
+                global.stage.set_key_focus(null);
+            } else if (this.popup.visible && (key === Clutter.KEY_Up || key === Clutter.KEY_Down)) {
+                this.select((this.index + (key === Clutter.KEY_Up ? -1 : 1) + this.rows.length) % this.rows.length);
+            } else return Clutter.EVENT_PROPAGATE;
+            return Clutter.EVENT_STOP;
+        });
+        this.focusId = global.stage.connect('notify::key-focus', () => {
+            const focus = global.stage.key_focus;
+            if (this.popup.visible && (!focus || (!entry.contains(focus) && !this.popup.contains(focus))))
+                this.dismiss();
+        });
+    }
+
+    update() {
+        const query = this.entry.get_text().trim().toLocaleLowerCase();
+        this.popup.destroy_all_children();
+        this.popup.hide();
+        if (!query || !this.canOpen()) return;
+        const matches = [...this.places, ...this.apps].map(item => {
+            const name = item.name.toLocaleLowerCase();
+            const extra = (item.keywords ?? item.detail).toLocaleLowerCase();
+            const rank = name === query ? 0 : name.startsWith(query) ? 1 :
+                name.includes(query) ? 2 : extra.includes(query) ? 3 : 4;
+            return {item, rank};
+        }).filter(hit => hit.rank < 4).sort((a, b) => a.rank - b.rank || a.item.name.localeCompare(b.item.name));
+        this.items = matches.slice(0, 5).map(hit => hit.item);
+        this.items.push({name: 'Search in GNOME', icon: Gio.ThemedIcon.new('system-search-symbolic')});
+        this.rows = this.items.map((item, index) => {
+            const row = new St.BoxLayout({style: 'spacing: 10px;', width: Math.max(1, this.popup.width - 44)});
+            row.add_child(new St.Icon({gicon: item.icon ?? Gio.ThemedIcon.new('application-x-executable-symbolic'), icon_size: 20}));
+            row.add_child(new St.Label({text: item.name, x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
+            if (item.detail) row.add_child(new St.Label({text: item.app ? 'App' : 'Place', opacity: 165, y_align: Clutter.ActorAlign.CENTER}));
+            const button = new St.Button({child: row, style_class: 'forma-result', x_expand: true, track_hover: true,
+                x_align: Clutter.ActorAlign.FILL});
+            button.connect('clicked', () => this.activate(index));
+            button.connect('notify::hover', () => { if (button.hover) this.select(index); });
+            this.popup.add_child(button);
+            return button;
+        });
+        this.select(0);
+        this.popup.show();
+    }
+
+    select(index) {
+        this.index = index;
+        this.rows.forEach((button, i) => {
+            button.style = i === index ? 'background-color: ' + rgba(this.palette.accent, 20) + ';' : '';
+        });
+    }
+
+    activate(index) {
+        if (!this.popup.visible || !this.canOpen()) return;
+        const item = this.items[index];
+        const query = this.entry.get_text().trim();
+        this.dismiss();
+        global.stage.set_key_focus(null);
+        try {
+            if (item.app) {
+                item.app.launch([], global.create_app_launch_context(0, -1));
+            } else if (item.uri) {
+                Gio.AppInfo.launch_default_for_uri_async(item.uri, global.create_app_launch_context(0, -1), null,
+                    (_source, result) => {
+                        try { Gio.AppInfo.launch_default_for_uri_finish(result); }
+                        catch (error) { Main.notifyError('Could not open location', error.message); }
+                    });
+            } else {
+                Main.overview.show();
+                Main.overview.searchEntry.set_text(query);
+                Main.overview.searchEntry.grab_key_focus();
+                Main.overview.searchEntry.clutter_text.set_cursor_position(-1);
+            }
+        } catch (error) { Main.notifyError('Could not open result', error.message); }
+    }
+
+    dismiss() {
+        this.popup.hide();
+        if (this.entry.get_text()) this.entry.set_text('');
+    }
+
+    destroy() {
+        global.stage.disconnect(this.focusId);
+        this.popup.destroy();
+    }
+}
