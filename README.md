@@ -102,6 +102,20 @@ The installer also creates `~/.local/share/applications/forma-studio.desktop`, w
 
 The screenshots use [Monochrome Icon Pack GNOME](https://github.com/Monish0711z/Monochrome-Icon-Pack-GNOME), a companion project with wallpaper-aware colors, seven icon shapes and a native customizer. Install it separately to coordinate the icons with your widgets. Forma works independently of the icon pack.
 
+## Forma with Dhruva Dock
+
+[Dhruva](https://github.com/NarkAgni/dhruva), created by [NarkAgni](https://github.com/NarkAgni) and its contributors, is the dock shown below. Thank you to the Dhruva project for its customizable GNOME dock and panel integration.
+
+With Dhruva's panel mode enabled, the dock holds the workspace indicator, app launchers, tray, Quick Settings and clock. Forma keeps its compact pill at the top of the screen, with time, weather, search and workspace controls.
+
+![Forma's collapsed pill above Dhruva Dock with integrated system controls](docs/screenshots/dhruva-pill.png)
+
+Click Forma's pill to open Dashboard. Weather, the widget clock, calendar and media appear in the floating panel, while the system controls stay in Dhruva at the bottom. The panel header keeps Dashboard, Performance and the close button.
+
+![Forma Dashboard open above Dhruva Dock, with system controls retained in the dock](docs/screenshots/dhruva-dashboard.png)
+
+To try this layout, [install Dhruva](https://extensions.gnome.org/extension/9495/dhruva/), enable its panel mode in the dock preferences, and enable **Merge widgets into panel** in Forma Studio. Dock placement, theme and spacing are customized separately in Dhruva. Dhruva is a separate project and an optional companion to Forma.
+
 ## Data and services
 
 Weather uses [Open-Meteo](https://open-meteo.com/). Your selected city is sent for geocoding, then its coordinates are used for the forecast. Forma does not use device or IP geolocation. In Forma Studio, type at least two characters in the city field to see suggestions with region and country. Select a result to save that specific city and its coordinates, or apply a manually typed city. Suggestions send the typed search text to Open-Meteo after a short pause. No IP geolocation or device location detection is used.
