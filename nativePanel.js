@@ -106,7 +106,7 @@ export class NativePanel {
         }
         if (!this.saved) {
             this._returnItems();
-            this.saved = {hadFrameClass: panel.has_style_class_name('forma-panel-frame'),
+            this.saved = {reactive: panel.reactive, hadFrameClass: panel.has_style_class_name('forma-panel-frame'),
                 date, dateVisible: date?.visible};
             this._mountHeader();
             this.host.show();
@@ -114,6 +114,8 @@ export class NativePanel {
         for (const actor of panel._leftBox.get_children()) this._move(actor, this.leftHost);
         if (date && panel.contains(date)) date.hide();
         panel.add_style_class_name('forma-panel-frame');
+        // The transparent native frame must let clicks reach Forma's pill.
+        panel.reactive = false;
         this.placePillControls(showPill);
         const box = showPill ? this.pillHost : this.rightHost;
         if (!showPill && box.get_last_child() !== this.close)
@@ -136,6 +138,7 @@ export class NativePanel {
         if (this.saved.date && Main.panel.contains(this.saved.date))
             this.saved.date.visible = this.saved.dateVisible;
         if (!this.saved.hadFrameClass) Main.panel.remove_style_class_name('forma-panel-frame');
+        Main.panel.reactive = this.saved.reactive;
         this.saved = null;
         this.host.hide();
     }

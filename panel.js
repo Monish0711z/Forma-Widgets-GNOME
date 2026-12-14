@@ -23,7 +23,7 @@ export class WidgetPanel {
         this.owner = owner;
         this.viewTab = owner._panelTab;
         const monitor = Main.layoutManager.primaryMonitor;
-        const work = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+        const work = owner._panelWorkArea();
         const geometry = panelGeometry(work);
         if (owner._panelTab === 'dashboard' && !owner._settings.get_boolean('resize-mode')) {
             const extraHeight = owner._panelLayout.extraRows.reduce((total, row) => total + row.height + 12, 0);

@@ -12,7 +12,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Background from 'resource:///org/gnome/shell/ui/background.js';
-import {IDS, NAMES, SHAPES, PALETTES, readConfig, updateConfig, resetWidget, panelGeometry, dashboardLayout, filledPanelRows, panelRows, rgba, snapPosition, arrangePosition, overlaps, resizeBounds, GRID} from './model.js';
+import {IDS, NAMES, SHAPES, PALETTES, readConfig, updateConfig, resetWidget, panelGeometry, panelWorkArea, dashboardLayout, filledPanelRows, panelRows, rgba, snapPosition, arrangePosition, overlaps, resizeBounds, GRID} from './model.js';
 import {roundGlass} from './glass.js';
 import {flowerSurface} from './art.js';
 import {render, column} from './views.js';
@@ -188,6 +188,15 @@ export default class FormaExtension extends Extension {
         this._panel?.syncVisibility(visible);
     }
 
+    _panelWorkArea() {
+        const monitor = Main.layoutManager.primaryMonitor;
+        const work = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+        const bar = Main.layoutManager.panelBox;
+        const nativeControlsAvailable = Main.panel.get_parent() === bar &&
+            !(bar.opacity === 0 && Main.panel.opacity === 0);
+        return panelWorkArea(work, monitor, nativeControlsAvailable ? Main.panel.height : 0);
+    }
+
     _queueBuild() {
         if (this._calendarFlip) {this._pendingBuild = true; return;}
         if (this._stopping || this._rebuildSource) return;
@@ -220,7 +229,7 @@ export default class FormaExtension extends Extension {
         this._layer.reactive = edit;
         const config = readConfig(this._settings);
         const panelMonitor = Main.layoutManager.primaryMonitor;
-        const panelRect = panelGeometry(Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex));
+        const panelRect = panelGeometry(this._panelWorkArea());
         const panelStyle = this._wallpaper.panelStyle({...panelRect, x: panelRect.x - panelMonitor.x, y: panelRect.y - panelMonitor.y}, panelMonitor);
         const members = IDS.filter(id => config[id].enabled && config[id].inPanel)
             .sort((a, b) => config[a].panelOrder - config[b].panelOrder);

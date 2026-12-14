@@ -49,6 +49,7 @@ def run(evaluate, screenshot, log):
     time.sleep(0.3)
     evaluate("Math.abs(global.forma._panel.pillBackdrop.x + global.forma._panel.pillBackdrop.width / 2 - 720) <= 1")
     evaluate("global.forma._panel.workspaceButton.mapped && global.forma._panel.workspaceDots.get_n_children()===Math.min(7,global.workspace_manager.n_workspaces)")
+    evaluate("global.forma._panel.tab.y===Main.layoutManager.primaryMonitor.y+4")
     screenshot('pill-gradient-rest.png')
     if '--two-displays' in sys.argv:
         switch_monitor(evaluate)
@@ -96,6 +97,7 @@ def run(evaluate, screenshot, log):
     time.sleep(0.3)
     evaluate("global.forma._panelOpen && global.forma._panel.actor.visible && !global.forma._panel.tab.visible")
     evaluate("!Main.panel.statusArea.dateMenu.container.visible && global.forma._indicator.container.get_parent()===global.forma._panel.nativePanel.rightHost && global.forma._panel.scroll.vadjustment.upper<=global.forma._panel.scroll.vadjustment.page_size+1")
+    evaluate("global.forma._panel.actor.y===Main.layoutManager.primaryMonitor.y+10")
     screenshot('panel-rounded-clock.png')
     evaluate("global.panelReturns=0;global.barWatch=Main.layoutManager.panelBox.connect('child-added',(_,child)=>{if(child===Main.panel)global.panelReturns++;});true")
     for tab in ['performance', 'dashboard', 'performance', 'dashboard']:

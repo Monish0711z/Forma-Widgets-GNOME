@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readConfig, snapPosition, arrangePosition, overlaps, resizeBounds, panelRows, filledPanelRows, dashboardLayout, panelPillVisible, pillGreeting, panelGeometry, DASHBOARD, resetWidget, GRID, defaults, IDS} from '../model.js';
+import {readConfig, snapPosition, arrangePosition, overlaps, resizeBounds, panelRows, filledPanelRows, dashboardLayout, panelPillVisible, pillGreeting, panelGeometry, panelWorkArea, DASHBOARD, resetWidget, GRID, defaults, IDS} from '../model.js';
 const settings = value => ({get_string: () => value});
 const bad = readConfig(settings(JSON.stringify({weather:{width:2,height:99999,shape:'evil',background:'url(file:///etc/passwd)',font:'A"; color:red;',scale:null}, clock:{x:-20}})));
 assert.equal(bad.weather.width, 180);
@@ -109,3 +109,23 @@ assert.ok(expired.state.nextAt>=192000);
 assert.equal(pillGreeting(greeting.state,13000,false).message,'');
 assert.notEqual(pillGreeting(expired.state,192000,true).message,greeting.message);
 console.log('Dashboard filling, fullscreen pill rules and sparse greeting timing passed.');
+
+{
+    const monitor = {x: 0, y: 0, width: 1920, height: 1080};
+    const reserved = {x: 0, y: 32, width: 1920, height: 968};
+    const area = panelWorkArea(reserved, monitor, 32);
+    assert.equal(area.y, 0);
+    assert.equal(area.y + area.height, 1000);
+    assert.equal(reserved.y, 32);
+    // GI boxed rectangles expose coordinates through inherited accessors.
+    assert.deepEqual(panelWorkArea(Object.create(reserved), monitor, 32), area);
+    const topDock = panelWorkArea({...reserved, y: 96, height: 904}, monitor, 32);
+    assert.equal(topDock.y, 64);
+    assert.equal(topDock.y + topDock.height, 1000);
+    const secondary = panelWorkArea({x: 1920, y: 232, width: 1280, height: 768},
+        {x: 1920, y: 200, width: 1280, height: 900}, 32);
+    assert.equal(secondary.y, 200);
+    assert.deepEqual(panelWorkArea(reserved, monitor, 0), reserved);
+    assert.equal(panelWorkArea({...reserved, y: 0}, monitor, 32).y, 0);
+    console.log('Panel anchoring preserves dock reservations and monitor origins.');
+}

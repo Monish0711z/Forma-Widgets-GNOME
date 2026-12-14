@@ -125,6 +125,13 @@ export function resetWidget(settings, id) {
     settings.set_string('widgets', JSON.stringify(config));
 }
 
+export function panelWorkArea(work, monitor, nativePanelHeight = 0) {
+    // Reclaim only the native bar's reservation. Keep dock reservations and
+    // the work area's bottom edge, including on monitors with nonzero origins.
+    const inset = Math.min(Math.max(0, work.y - monitor.y), Math.max(0, nativePanelHeight));
+    return {x: work.x, y: work.y - inset, width: work.width, height: work.height + inset};
+}
+
 export function panelGeometry(work) {
     const width = Math.min(904, work.width - 32);
     const contentWidth = width - 36;
