@@ -70,6 +70,12 @@ if '--dhruva' in sys.argv:
         subprocess.run(['gsettings', '--schemadir', str(dock_dir / 'schemas'), 'set',
                         'org.gnome.shell.extensions.dhruva', 'hybrid-panel-mode', value], check=True)
     hybrid('true')
+if '--dash-to-dock' in sys.argv:
+    dock = 'dash-to-dock@micxgx.gmail.com'
+    dock_dir = extension.parent / dock
+    shutil.copytree(Path('/usr/share/gnome-shell/extensions') / dock, dock_dir)
+    for key, value in [('autohide-in-fullscreen', 'false'), ('dock-position', 'BOTTOM')]:
+        subprocess.run(['gsettings', 'set', 'org.gnome.shell.extensions.dash-to-dock', key, value], check=True)
 subprocess.run(['gsettings', 'set', 'org.gnome.shell', 'enabled-extensions', str(enabled)], check=True)
 subprocess.run(['gsettings', 'set', 'org.gnome.shell', 'welcome-dialog-last-shown-version', '51.1'], check=True)
 for key, value in [('picture-uri', ''), ('picture-uri-dark', ''), ('primary-color', '#ede9e0'), ('secondary-color', '#e2e6d8'), ('color-shading-type', 'vertical'), ('picture-options', 'none')]:
@@ -118,10 +124,14 @@ try:
                 evaluate(f"global.forma._panel.tabs.{tab}.emit('clicked',1);true")
                 time.sleep(0.4)
                 evaluate("[Main.panel.opacity,Main.layoutManager.panelBox.opacity,global.forma._panel.nativePanel.host.visible,global.forma._panel.viewTab,Main.panel.statusArea.quickSettings.container.get_parent()?.toString()]")
-                evaluate(f"global.forma._panelOpen && global.forma._panel.viewTab==='{tab}' && (Main.panel.get_parent()===global.forma._panel.nativePanel.host || Main.layoutManager.panelBox.opacity===0)")
+                evaluate(f"global.forma._panelOpen && global.forma._panel.viewTab==='{tab}' && (Main.panel.get_parent()===Main.layoutManager.panelBox && (global.forma._panel.nativePanel.saved || Main.layoutManager.panelBox.opacity===0))")
                 evaluate(f"global.forma._panel.nativePanel.host.visible!=={mode}")
                 screenshot(f'dhruva-{mode}-{tab}.png')
         print('DHRUVA_PANEL_HANDOFF_OK',flush=True)
+        raise SystemExit(0)
+    if '--dock-stress' in sys.argv:
+        from dock_interaction import run
+        run(evaluate, screenshot, log)
         raise SystemExit(0)
     if "--panel-interaction" in sys.argv:
         from panel_interaction import run

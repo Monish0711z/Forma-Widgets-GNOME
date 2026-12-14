@@ -292,9 +292,9 @@ export class WidgetPanel {
     refreshPill() {
         if (this._destroyed) return;
         if (!Main.layoutManager.primaryMonitor) return;
-        this.nativePanel.sync(this._visible && !Main.sessionMode.isLocked,
-            !this.owner._panelOpen && !this._isFullscreen());
         const fullscreen = this._isFullscreen();
+        this.nativePanel.sync(this._visible && !Main.sessionMode.isLocked &&
+            (!fullscreen || Boolean(this.nativePanel.saved)), !this.owner._panelOpen && !fullscreen);
         if(fullscreen)this._suppressFullscreen();
         const now = GLib.DateTime.new_now_local();
         const end = Number(this.owner._settings.get_int64('focus-end'));
@@ -392,7 +392,7 @@ export class WidgetPanel {
             label.width = Math.max(1, textWidth);
         const shape=`${width}:${height}:${this.pillControlsWidth}`,x=Math.round(this.geometry.x+(this.geometry.width-width-this.pillControlsWidth)/2),y=this.work.y+4;
         if(shape!==this._pillShape){
-            const animate=this._pillShape&&this._pillWasVisible&&this.pillVisible&&this.owner._wallpaper.interface.get_boolean('enable-animations');
+            const animate=!Main.overview.visible&&this._pillShape&&this._pillWasVisible&&this.pillVisible&&this.owner._wallpaper.interface.get_boolean('enable-animations');
             this._pillShape=shape;
             this.tab.remove_all_transitions();
             if(animate)this.tab.ease({x,y,width,height,duration:260,mode:Clutter.AnimationMode.EASE_OUT_CUBIC});
@@ -535,6 +535,7 @@ export class WidgetPanel {
     syncVisibility(visible) {
         if (this._destroyed) return;
         this._visible = visible;
+        if (Main.overview.visible) this.nativePanel.restore();
         this.owner._performance.setActive(visible && this.owner._panelOpen && this.viewTab==='performance');
         if(this._isFullscreen()){this._suppressFullscreen();return;}
         if (!visible) {this._cancelHide(); this.actor.hide(); this.backdrop.hide();}

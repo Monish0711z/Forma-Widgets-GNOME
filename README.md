@@ -8,7 +8,7 @@ Independent widgets, a shared dashboard, and a compact pill that follows your da
 Wallpaper-inspired colors, translucent surfaces, and native GNOME controls.
 
 ![GNOME Shell 51](https://img.shields.io/badge/GNOME_Shell-51-99c1f1)
-![Version 28](https://img.shields.io/badge/version-28-c4b5fd)
+![Version 29](https://img.shields.io/badge/version-29-c4b5fd)
 
 [Install](#install) · [Desktop widgets](#desktop-widgets) · [Widget panel](#widget-panel) · [Adaptive pill](#adaptive-pill) · [Monochrome icons](https://github.com/Monish0711z/Monochrome-Icon-Pack-GNOME)
 
@@ -48,7 +48,7 @@ Enable **Merge widgets into panel** in the tray menu or Forma Studio. The widget
 
 Hardware readings depend on the sensors and drivers exposed by your system. Unsupported metrics may be unavailable.
 
-The default GNOME top bar integrates into the panel when available, with its duplicate clock hidden. Quick Settings keeps its native popup appearance. When a dock such as Dhruva already integrates the system controls, Forma leaves those controls in the dock. Dashboard and Performance share the same panel integration.
+The available GNOME top-bar controls integrate into the panel, with the duplicate clock hidden. GNOME’s top-bar actor stays in its original container so docks retain stable layout geometry. Controls return to the native bar for the Activities overview. Quick Settings keeps its native popup appearance. When a dock such as Dhruva already integrates the system controls, Forma leaves those controls in the dock. Dashboard and Performance share the same panel integration.
 
 ## Adaptive pill
 
