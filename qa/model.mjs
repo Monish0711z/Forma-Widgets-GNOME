@@ -120,7 +120,7 @@ console.log('Dashboard filling, fullscreen pill rules and sparse greeting timing
     // GI boxed rectangles expose coordinates through inherited accessors.
     assert.deepEqual(panelWorkArea(Object.create(reserved), monitor, 32), area);
     const topDock = panelWorkArea({...reserved, y: 96, height: 904}, monitor, 32);
-    assert.equal(topDock.y, 64);
+    assert.equal(topDock.y, 96);
     assert.equal(topDock.y + topDock.height, 1000);
     const secondary = panelWorkArea({x: 1920, y: 232, width: 1280, height: 768},
         {x: 1920, y: 200, width: 1280, height: 900}, 32);

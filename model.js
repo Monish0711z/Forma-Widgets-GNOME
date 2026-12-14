@@ -128,7 +128,9 @@ export function resetWidget(settings, id) {
 export function panelWorkArea(work, monitor, nativePanelHeight = 0) {
     // Reclaim only the native bar's reservation. Keep dock reservations and
     // the work area's bottom edge, including on monitors with nonzero origins.
-    const inset = Math.min(Math.max(0, work.y - monitor.y), Math.max(0, nativePanelHeight));
+    const reserved = Math.max(0, work.y - monitor.y);
+    // A larger top reservation can belong to a dock. Do not subtract from it.
+    const inset = reserved <= Math.max(0, nativePanelHeight) ? reserved : 0;
     return {x: work.x, y: work.y - inset, width: work.width, height: work.height + inset};
 }
 

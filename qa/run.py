@@ -129,6 +129,10 @@ try:
                 screenshot(f'dhruva-{mode}-{tab}.png')
         print('DHRUVA_PANEL_HANDOFF_OK',flush=True)
         raise SystemExit(0)
+    if '--header-check' in sys.argv:
+        from header_interaction import run
+        run(evaluate, screenshot, log)
+        raise SystemExit(0)
     if '--dock-stress' in sys.argv:
         from dock_interaction import run
         run(evaluate, screenshot, log)

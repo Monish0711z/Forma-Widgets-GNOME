@@ -293,8 +293,8 @@ export class WidgetPanel {
         if (this._destroyed) return;
         if (!Main.layoutManager.primaryMonitor) return;
         const fullscreen = this._isFullscreen();
-        this.nativePanel.sync(this._visible && !Main.sessionMode.isLocked &&
-            (!fullscreen || Boolean(this.nativePanel.saved)), !this.owner._panelOpen && !fullscreen);
+        this.nativePanel.sync(this._visible && !Main.sessionMode.isLocked,
+            !this.owner._panelOpen && !fullscreen, fullscreen);
         if(fullscreen)this._suppressFullscreen();
         const now = GLib.DateTime.new_now_local();
         const end = Number(this.owner._settings.get_int64('focus-end'));
@@ -535,7 +535,7 @@ export class WidgetPanel {
     syncVisibility(visible) {
         if (this._destroyed) return;
         this._visible = visible;
-        if (Main.overview.visible) this.nativePanel.restore();
+        if (Main.overview.visible) this.nativePanel.restore(true);
         this.owner._performance.setActive(visible && this.owner._panelOpen && this.viewTab==='performance');
         if(this._isFullscreen()){this._suppressFullscreen();return;}
         if (!visible) {this._cancelHide(); this.actor.hide(); this.backdrop.hide();}

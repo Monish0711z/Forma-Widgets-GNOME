@@ -9,9 +9,9 @@ export class NativePanel {
     constructor() {
         this.host = new St.BoxLayout({x_expand: true, visible: false,
             style_class: 'forma-native-panel'});
-        this.leftHost = new St.BoxLayout();
+        this.leftHost = new St.BoxLayout({style_class: 'forma-native-left'});
         this.centerHost = new St.BoxLayout({x_expand: true, x_align: Clutter.ActorAlign.CENTER});
-        this.rightHost = new St.BoxLayout();
+        this.rightHost = new St.BoxLayout({style_class: 'forma-native-right'});
         for (const box of [this.leftHost, this.centerHost, this.rightHost]) this.host.add_child(box);
         this.pillHost = new St.BoxLayout({style_class: 'forma-pill-controls',
             visible: false, height: 32, reactive: true});
@@ -95,13 +95,36 @@ export class NativePanel {
         this.origins.clear();
     }
 
-    sync(visible, showPill = false) {
+    _setReservation(release) {
+        const layout = Main.layoutManager;
+        const bar = layout.panelBox;
+        const record = layout._trackedActors.find(item => item.actor === bar);
+        if (!record) { this.reservation = null; return; }
+        if (release) {
+            if (this.reservation || !record.affectsStruts) return;
+            this.reservation = {affectsStruts: record.affectsStruts, trackFullscreen: record.trackFullscreen};
+            layout.untrackChrome(bar);
+            layout.trackChrome(bar, {...this.reservation, affectsStruts: false});
+        } else if (this.reservation) {
+            const params = {affectsStruts: this.reservation.affectsStruts,
+                trackFullscreen: record.trackFullscreen};
+            this.reservation = null;
+            layout.untrackChrome(bar);
+            layout.trackChrome(bar, params);
+        }
+    }
+
+    sync(visible, showPill = false, fullscreen = false) {
         const panel = Main.panel;
         const bar = Main.layoutManager.panelBox;
         const date = panel.statusArea.dateMenu?.container;
         const dockOwnsBar = bar.opacity === 0 && panel.opacity === 0;
-        if (!visible || Main.overview.visible || dockOwnsBar || panel.get_parent() !== bar) {
-            this.restore();
+        const enabled = visible && !dockOwnsBar && panel.get_parent() === bar;
+        // Keep this reservation disabled through fullscreen and overview
+        // transitions. Maximized apps can then cover the desktop pill.
+        this._setReservation(enabled);
+        if (!enabled || Main.overview.visible || fullscreen) {
+            this.restore(true);
             return;
         }
         if (!this.saved) {
@@ -131,7 +154,8 @@ export class NativePanel {
         return Boolean(this.saved && Main.panel.menuManager.activeMenu?.isOpen);
     }
 
-    restore() {
+    restore(keepReservation = false) {
+        if (!keepReservation) this._setReservation(false);
         this._returnItems();
         if (!this.saved) return;
         this._unmountHeader();

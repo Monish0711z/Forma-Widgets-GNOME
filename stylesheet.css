@@ -44,9 +44,17 @@
 
 .forma-native-panel .panel-button { color: inherit; text-shadow: none; icon-shadow: none; }
 
-.forma-native-panel { height: 38px; }
+.forma-native-panel { height: 38px; font-size: 13px; spacing: 8px; }
 .forma-native-panel .forma-panel-header .forma-panel-nav { padding: 5px 9px; }
-.forma-native-panel .panel-button { padding-left: 6px; padding-right: 6px; }
+.forma-native-panel .panel-button { padding: 0; -natural-hpadding: 8px; -minimum-hpadding: 6px; font-size: 13px; font-weight: 500; border-radius: 16px; }
+.forma-native-left { spacing: 4px; }
+.forma-native-right { spacing: 4px; }
+.forma-native-panel .panel-status-menu-box { spacing: 4px; }
+.forma-native-panel .panel-status-indicators-box { spacing: 6px; }
+.forma-native-panel StIcon { icon-size: 16px; }
+.forma-native-panel .panel-button .system-status-icon { icon-size: 16px; padding: 0 2px; margin: 0; }
+.forma-native-panel #panelActivities StBoxLayout { spacing: 5px; }
+.forma-native-panel #panelActivities .workspace-dot { min-width: 6px; min-height: 6px; border-radius: 999px; background-color: rgba(128,128,128,0.9); }
 
 .forma-native-panel .panel-button:hover,
 .forma-native-panel .panel-button:focus,
