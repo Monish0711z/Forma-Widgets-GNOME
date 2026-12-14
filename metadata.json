@@ -6,5 +6,7 @@
     "51"
   ],
   "settings-schema": "org.gnome.shell.extensions.material-widgets",
-  "version": 26
+  "version": 26,
+  "url": "https://github.com/Monish0711z/Forma-Widgets-GNOME",
+  "version-name": "26"
 }

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Pure color and image analysis; used by the shell and the regression checks.
 const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 export const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);

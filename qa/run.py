@@ -34,7 +34,14 @@ os.environ.update(XDG_CONFIG_HOME=str(work / 'config'), XDG_DATA_HOME=str(work /
                   LD_LIBRARY_PATH='/usr/lib64/gnome-shell')
 uuid = 'forma-widgets@forma.desktop'
 extension = work / 'data/gnome-shell/extensions' / uuid
-shutil.copytree(project, extension, ignore=shutil.ignore_patterns('qa', '*.zip', '.git'))
+if '--bundle' in sys.argv:
+    import zipfile
+    bundle = Path(sys.argv[sys.argv.index('--bundle') + 1]).resolve()
+    with zipfile.ZipFile(bundle) as archive:
+        archive.extractall(extension)
+    subprocess.run(['glib-compile-schemas', '--strict', str(extension / 'schemas')], check=True)
+else:
+    shutil.copytree(project, extension, ignore=shutil.ignore_patterns('qa', 'dist', '*.zip', '.git'))
 (extension / 'forma.js').write_text((extension / 'extension.js').read_text())
 (extension / 'extension.js').write_text('''
 import Forma from './forma.js';

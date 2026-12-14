@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 export const IDS = ['analog', 'clock', 'weather', 'calendar', 'focus', 'note', 'system', 'avatar'];
 export const NAMES = {analog: 'Petal clock', clock: 'Digital clock', weather: 'Weather', calendar: 'Calendar', focus: 'Focus', note: 'Note', system: 'System', avatar: 'Robot'};
 export const SHAPES = ['rounded', 'pill', 'leaf', 'flower'];

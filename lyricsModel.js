@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 export function spotifyTrack(state) {
     return Boolean(state && /spotify/i.test(`${state.name} ${state.identity}`));
 }

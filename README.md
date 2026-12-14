@@ -144,6 +144,20 @@ node qa/data.mjs
 glib-compile-schemas --strict --dry-run schemas
 ```
 
+Build an upload bundle without installing or changing desktop settings with the following command.
+
+```bash
+bash build.sh
+```
+
+The resulting file is `dist/forma-widgets@forma.desktop.shell-extension.zip`. It contains the runtime modules, settings schema and GPL license. Screenshots, test output, installer scripts and personal settings are excluded. Upload that ZIP on the [GNOME Extensions submission page](https://extensions.gnome.org/upload/). Approval is required before the extension becomes available through Extension Manager.
+
+To test the actual bundle in the isolated compositor, run the following command.
+
+```bash
+dbus-run-session -- python3 qa/run.py --panel-interaction --bundle dist/forma-widgets@forma.desktop.shell-extension.zip
+```
+
 `qa/run.py` provides an isolated GNOME compositor harness for integration testing. It needs GNOME Shell 51, Python GI bindings, and session D-Bus access. It does not operate your normal desktop session. Some optional dock checks require Dhruva to be installed locally.
 
 Report problems through [GitHub Issues](https://github.com/Monish0711z/Forma-Widgets-GNOME/issues), including your GNOME version, dock extensions, reproduction steps and a screenshot with personal details removed.

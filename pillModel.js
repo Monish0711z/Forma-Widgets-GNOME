@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 export function readReminders(value) {
     let raw;try{raw=JSON.parse(value);}catch{return [];}
     if(!Array.isArray(raw))return [];

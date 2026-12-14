@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 export function cpuSnapshot(text) {
     return text.split('\n').filter(line => /^cpu\d*\s/.test(line)).map(line => {
         const [name, ...values] = line.trim().split(/\s+/); const n = values.slice(0, 8).map(Number);
