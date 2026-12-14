@@ -69,6 +69,12 @@ The pill expands within its rounded shape. Widgets and the pill are included in 
 
 ## Install
 
+### Extension Manager
+
+Forma is not yet listed on GNOME Extensions. Installation through Extension Manager will become available after the package is submitted and approved. The direct listing link will be added here when it exists. Until then, use the source installation below.
+
+### From source
+
 Forma currently targets **GNOME Shell 51**. Other Shell versions are not declared supported. You need GNOME's extension tools, GLib schema tools, Python 3 with PyGObject, GTK 4/libadwaita, and the GNOME Shell runtime libraries including libsoup 3.
 
 ```bash
@@ -141,3 +147,11 @@ glib-compile-schemas --strict --dry-run schemas
 `qa/run.py` provides an isolated GNOME compositor harness for integration testing. It needs GNOME Shell 51, Python GI bindings, and session D-Bus access. It does not operate your normal desktop session. Some optional dock checks require Dhruva to be installed locally.
 
 Report problems through [GitHub Issues](https://github.com/Monish0711z/Forma-Widgets-GNOME/issues), including your GNOME version, dock extensions, reproduction steps and a screenshot with personal details removed.
+
+## License
+
+Forma's source code is licensed under the [GNU General Public License, version 3 or any later version (GPL-3.0-or-later)](LICENSE).
+
+Copyright © 2026 Monish0711z and Forma contributors.
+
+You may redistribute and modify Forma under those terms. It is provided without warranty. The license does not grant rights to third-party wallpaper, application icons, album artwork or other third-party content visible in the screenshots. Those remain the property of their respective creators.
