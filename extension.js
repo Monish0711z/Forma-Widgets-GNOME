@@ -442,13 +442,15 @@ export default class FormaExtension extends Extension {
                     }
                     cr.stroke(); cr.$dispose();
                 });
-                this._layer.add_child(grid); this._guides.push(grid);
+                this._layer.add_child(grid);
+                this._guides.push({destroy: () => grid.destroy()});
             }
             const hint = new St.Label({text: this._settings.get_boolean('snap') ?
                 'Arrange · 24 px grid · Drag or use arrows · Shift: 4 blocks · Esc: done' :
                 'Arrange · Drag to a free space · Arrows: move · Esc: done',
                 style_class: 'forma-arrange-hint', x: monitor.x + GRID.x, y: monitor.y + monitor.height - 36});
-            this._layer.add_child(hint); this._guides.push(hint);
+            this._layer.add_child(hint);
+            this._guides.push({destroy: () => hint.destroy()});
         }
     }
 
