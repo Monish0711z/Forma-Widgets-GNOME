@@ -32,7 +32,7 @@ os.environ.update(XDG_CONFIG_HOME=str(work / 'config'), XDG_DATA_HOME=str(work /
                   GSETTINGS_BACKEND='keyfile', NO_AT_BRIDGE='1',
                   GI_TYPELIB_PATH='/usr/lib64/gnome-shell:/usr/lib64/gnome-shell/girepository-1.0:/usr/lib64/mutter-51',
                   LD_LIBRARY_PATH='/usr/lib64/gnome-shell')
-uuid = 'material-widgets@flex'
+uuid = 'forma-widgets@forma.desktop'
 extension = work / 'data/gnome-shell/extensions' / uuid
 shutil.copytree(project, extension, ignore=shutil.ignore_patterns('qa', '*.zip', '.git'))
 (extension / 'forma.js').write_text((extension / 'extension.js').read_text())
@@ -90,7 +90,7 @@ def screenshot(name):
 try:
     if '--dhruva' in sys.argv:
         time.sleep(15)
-        evaluate("Main.overview.hide();global.forma=Main.extensionManager.lookup('material-widgets@flex').stateObj;global.forma._settings.set_boolean('panel-mode',true);true")
+        evaluate("Main.overview.hide();global.forma=Main.extensionManager.lookup('forma-widgets@forma.desktop').stateObj;global.forma._settings.set_boolean('panel-mode',true);true")
         time.sleep(1)
         evaluate("(async()=>{global.C=(await import('gi://Clutter')).default;global.pointer=global.stage.get_context().get_backend().get_default_seat().create_virtual_device(global.C.InputDeviceType.POINTER_DEVICE);global.pointer.notify_absolute_motion(GLib.get_monotonic_time(),720,190);Main.messageTray.hide();return true;})()")
         for mode in ['true', 'false', 'true', 'false']:
@@ -113,7 +113,7 @@ try:
     time.sleep(15)
     evaluate("Object.fromEntries([...Main.extensionManager._extensions].map(([k,v])=>[k,{state:v.state,error:v.error}]))")
     evaluate("Main.overview.hide(); Main.messageTray.hide(); 'desktop ready'")
-    evaluate("global.forma=Main.extensionManager.lookup('material-widgets@flex').stateObj; JSON.stringify(global.forma._cards.map(c=>({x:c.x,y:c.y,w:c.width,h:c.height})))")
+    evaluate("global.forma=Main.extensionManager.lookup('forma-widgets@forma.desktop').stateObj; JSON.stringify(global.forma._cards.map(c=>({x:c.x,y:c.y,w:c.width,h:c.height})))")
     evaluate("({status:global.forma._weather.status, city:global.forma._weather.data?.city, error:global.forma._weather.error})")
     screenshot('desktop.png')
     evaluate("(async()=>{const {weatherArt}=await import('file://" + str(extension / 'art.js') + "'); const St=(await import('gi://St')).default; global.weatherPreview=new St.Widget({x:20,y:700,width:1400,height:220});Main.uiGroup.add_child(global.weatherPreview);for(const [column,bg,color] of [[0,'#252330','#d0bcff'],[1,'#f3e8b8','#71621d']]){const panel=new St.Widget({x:column*700,width:700,height:220,style:'background-color:'+bg+';border-radius:20px;'});global.weatherPreview.add_child(panel);for(const [i,kind] of ['sun','partly','cloud','rain','snow','storm','moon'].entries()){for(const [size,y] of [[72,20],[30,130]]){const icon=weatherArt(kind,color,size);icon.x_expand=false;icon.y_expand=false;icon.set_position(20+i*96,y);panel.add_child(icon);}}}return true;})()")

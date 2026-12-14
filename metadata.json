@@ -1,8 +1,10 @@
 {
-  "uuid": "material-widgets@flex",
-  "name": "Forma · Material Widgets",
+  "uuid": "forma-widgets@forma.desktop",
+  "name": "Forma \u00b7 Material Widgets",
   "description": "Material widgets and an adaptive dashboard with a frosted pill for Spotify lyrics, focus countdowns and local reminders. Circular CPU/RAM/GPU gauges, hardware temperatures, network and storage statistics. Automatic wallpaper colors and blur, grid placement and draggable resize borders.",
-  "shell-version": ["51"],
+  "shell-version": [
+    "51"
+  ],
   "settings-schema": "org.gnome.shell.extensions.material-widgets",
-  "version": 24
+  "version": 25
 }

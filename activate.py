@@ -1,12 +1,29 @@
 """Preserve the enabled extension list and activate Forma at the next login."""
+import json
 from pathlib import Path
 from gi.repository import Gio
 
-uuid = 'material-widgets@flex'
+uuid = 'forma-widgets@forma.desktop'
 settings = Gio.Settings.new('org.gnome.shell')
 enabled = settings.get_strv('enabled-extensions')
-if uuid not in enabled:
-    settings.set_strv('enabled-extensions', [*enabled, uuid])
+# Find earlier installations by their shared schema without depending on an
+# old account-specific UUID. Retain the schema path so saved settings survive.
+metadata = json.loads((Path(__file__).parent / 'metadata.json').read_text())
+previous = set()
+root = Path.home() / '.local/share/gnome-shell/extensions'
+for directory in root.iterdir():
+    if directory.name == uuid:
+        continue
+    try:
+        old = json.loads((directory / 'metadata.json').read_text())
+    except (OSError, ValueError):
+        continue
+    if old.get('settings-schema') == metadata['settings-schema']:
+        previous.add(directory.name)
+updated = [item for item in enabled if item not in previous]
+if uuid not in updated:
+    updated.append(uuid)
+settings.set_strv('enabled-extensions', updated)
 Gio.Settings.sync()
 apps = Path.home() / '.local/share/applications'
 apps.mkdir(parents=True, exist_ok=True)
@@ -14,7 +31,7 @@ apps.mkdir(parents=True, exist_ok=True)
 Type=Application
 Name=Forma Studio
 Comment=Customize your Material-inspired desktop widgets
-Exec=gnome-extensions prefs material-widgets@flex
+Exec=gnome-extensions prefs forma-widgets@forma.desktop
 Icon=view-grid-symbolic
 Terminal=false
 Categories=Settings;DesktopSettings;

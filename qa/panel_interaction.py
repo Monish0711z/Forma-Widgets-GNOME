@@ -23,7 +23,7 @@ def switch_monitor(evaluate):
 
 def run(evaluate, screenshot, log):
     time.sleep(12)
-    evaluate("Main.overview.hide();Main.messageTray.hide();global.forma=Main.extensionManager.lookup('material-widgets@flex').stateObj;true")
+    evaluate("Main.overview.hide();Main.messageTray.hide();global.forma=Main.extensionManager.lookup('forma-widgets@forma.desktop').stateObj;true")
     evaluate("(async()=>{global.C=(await import('gi://Clutter')).default;global.pointer=global.stage.get_context().get_backend().get_default_seat().create_virtual_device(global.C.InputDeviceType.POINTER_DEVICE);global.pointer.notify_absolute_motion(GLib.get_monotonic_time(),200,800);return true;})()")
     evaluate("global.forma._settings.set_boolean('locked',true);global.forma._settings.set_boolean('panel-autohide',true);global.forma._settings.set_boolean('panel-mode',true);global.forma._wallpaper.interface.set_boolean('enable-animations',true);true")
     time.sleep(0.4)

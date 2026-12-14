@@ -8,7 +8,7 @@ Independent widgets, a shared dashboard, and a compact pill that follows your da
 Wallpaper-inspired colors, translucent surfaces, and native GNOME controls.
 
 ![GNOME Shell 51](https://img.shields.io/badge/GNOME_Shell-51-99c1f1)
-![Version 24](https://img.shields.io/badge/version-24-c4b5fd)
+![Version 25](https://img.shields.io/badge/version-25-c4b5fd)
 
 [Install](#install) · [Desktop widgets](#desktop-widgets) · [Widget panel](#widget-panel) · [Adaptive pill](#adaptive-pill) · [Monochrome icons](https://github.com/Monish0711z/Monochrome-Icon-Pack-GNOME)
 
@@ -81,7 +81,7 @@ bash install.sh
 
 Installation is local to your user account. The installer compiles the settings schema, packages and installs the extension, adds Forma to the enabled extension list, and creates the Forma Studio launcher. It requires no administrator privileges.
 
-To update, pull the latest source and run the installer again.
+To update, pull the latest source and run the installer again. The installer replaces earlier Forma identifiers in the enabled extension list. The settings schema stays the same, preserving your widget layout, notes, focus timer and other preferences.
 
 ```bash
 git pull --ff-only
@@ -91,9 +91,9 @@ bash install.sh
 To disable or remove the extension, use GNOME Extensions or run the following commands. Disabling keeps your saved settings.
 
 ```bash
-gnome-extensions disable material-widgets@flex
+gnome-extensions disable forma-widgets@forma.desktop
 # Optional removal
-gnome-extensions uninstall material-widgets@flex
+gnome-extensions uninstall forma-widgets@forma.desktop
 ```
 
 The installer also creates `~/.local/share/applications/forma-studio.desktop`, which can be removed after uninstalling.
