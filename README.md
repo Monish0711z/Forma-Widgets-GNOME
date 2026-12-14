@@ -18,6 +18,10 @@ Wallpaper-inspired colors, translucent surfaces, and native GNOME controls.
 
 Forma is a native GNOME Shell extension. Use its widgets individually across your desktop, or bring them together in a top-center panel with Dashboard and Performance views. The collapsed pill gives you time, weather, search, workspace switching and access to available system indicators.
 
+## Design inspiration
+
+Forma's widget panel takes visual inspiration from [Caelestia Shell](https://github.com/caelestia-dots/shell), especially its dashboard and coordinated Material-style surfaces. Thank you to the Caelestia contributors for the design inspiration. Forma brings its own widget and panel implementation to GNOME Shell.
+
 ## Desktop widgets
 
 ![Digital clock, calendar and weather forecast](docs/screenshots/desktop-widgets.png)
