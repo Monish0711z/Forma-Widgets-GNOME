@@ -88,6 +88,15 @@ def screenshot(name):
                     "const result=await new Shell.Screenshot().screenshot(false,stream); stream.close(null); return result; })()")
 
 try:
+    if '--city-search' in sys.argv:
+        time.sleep(10)
+        city_test = subprocess.Popen(['gjs', '-m', str(project / 'qa/city-search.js')],
+            stdout=log, stderr=log, env={**os.environ, 'WAYLAND_DISPLAY': 'forma-test', 'GDK_BACKEND': 'wayland', 'GTK_A11Y': 'none'})
+        time.sleep(4.5)
+        screenshot('city-suggestions.png')
+        if city_test.wait(timeout=15) != 0:
+            raise RuntimeError('City search integration check failed, see qa/shell.log')
+        raise SystemExit(0)
     if '--dhruva' in sys.argv:
         time.sleep(15)
         evaluate("Main.overview.hide();global.forma=Main.extensionManager.lookup('forma-widgets@forma.desktop').stateObj;global.forma._settings.set_boolean('panel-mode',true);true")

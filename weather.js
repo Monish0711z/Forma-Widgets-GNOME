@@ -32,7 +32,7 @@ export class WeatherService {
         });
     }
 
-    get query() { return `${this.settings.get_string('weather-city').trim()}|${this.settings.get_string('weather-units')}`; }
+    get query() { return `${this.settings.get_string('weather-city').trim()}|${this.settings.get_string('weather-units')}|${this.settings.get_string('weather-location')}`; }
 
     async _json(url, cancellable) {
         const message = Soup.Message.new('GET', url);
@@ -53,8 +53,16 @@ export class WeatherService {
         try {
             const city = this.settings.get_string('weather-city').trim();
             if (city.length < 2) throw new Error('Enter a city in Forma Studio');
-            const places = await this._json(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`, cancellable);
-            const place = places.results?.[0];
+            let place;
+            try {
+                const chosen = JSON.parse(this.settings.get_string('weather-location'));
+                if (chosen.name === city && Number.isFinite(chosen.latitude) && Math.abs(chosen.latitude) <= 90 &&
+                    Number.isFinite(chosen.longitude) && Math.abs(chosen.longitude) <= 180) place = chosen;
+            } catch { /* Manually typed cities still use geocoding. */ }
+            if (!place) {
+                const places = await this._json(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`, cancellable);
+                place = places.results?.[0];
+            }
             if (!place) throw new Error('City not found. Try city, country.');
             const units = this.settings.get_string('weather-units');
             const data = await this._json(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=${units}&timezone=auto&forecast_days=3`, cancellable);

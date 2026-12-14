@@ -8,7 +8,7 @@ Independent widgets, a shared dashboard, and a compact pill that follows your da
 Wallpaper-inspired colors, translucent surfaces, and native GNOME controls.
 
 ![GNOME Shell 51](https://img.shields.io/badge/GNOME_Shell-51-99c1f1)
-![Version 25](https://img.shields.io/badge/version-25-c4b5fd)
+![Version 26](https://img.shields.io/badge/version-26-c4b5fd)
 
 [Install](#install) · [Desktop widgets](#desktop-widgets) · [Widget panel](#widget-panel) · [Adaptive pill](#adaptive-pill) · [Monochrome icons](https://github.com/Monish0711z/Monochrome-Icon-Pack-GNOME)
 
@@ -104,7 +104,7 @@ The screenshots use [Monochrome Icon Pack GNOME](https://github.com/Monish0711z/
 
 ## Data and services
 
-Weather uses [Open-Meteo](https://open-meteo.com/). Your selected city is sent for geocoding, then its coordinates are used for the forecast. Forma does not use device or IP geolocation. Change the example city in Studio to your preferred location.
+Weather uses [Open-Meteo](https://open-meteo.com/). Your selected city is sent for geocoding, then its coordinates are used for the forecast. Forma does not use device or IP geolocation. In Forma Studio, type at least two characters in the city field to see suggestions with region and country. Select a result to save that specific city and its coordinates, or apply a manually typed city. Suggestions send the typed search text to Open-Meteo after a short pause. No IP geolocation or device location detection is used.
 
 Media information comes from local MPRIS players. Artwork may be fetched from the HTTPS URL supplied by a player. Spotify lyrics are requested from [LRCLIB](https://lrclib.net/) using track metadata. No Spotify account connection or API key is required. Lyrics availability varies by track. Focus settings, notes and reminders are stored locally in GNOME settings.
 

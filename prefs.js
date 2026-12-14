@@ -3,6 +3,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
+import {CitySuggestions} from './citySuggestions.js';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {IDS, NAMES, SHAPES, PALETTES, readConfig, updateConfig, resetWidget} from './model.js';
 import {readReminders,reminderTime} from './pillModel.js';
@@ -54,8 +55,12 @@ export default class FormaPreferences extends ExtensionPreferences {
         const weather = new Adw.PreferencesGroup({title: 'Your corner of the sky', description: 'Live conditions and a three-day forecast from Open-Meteo. Updates every 15 minutes. Last successful weather stays available offline.'});
         home.add(weather);
         const city = new Adw.EntryRow({title: 'City (for example London, UK)', text: settings.get_string('weather-city'), show_apply_button: true});
-        city.connect('apply', () => settings.set_string('weather-city', city.text.trim().slice(0, 120)));
         weather.add(city);
+        const suggestions = new CitySuggestions(city, settings);
+        weather.add(suggestions.widget);
+        weather.add(new Adw.ActionRow({title: 'Choose your weather city',
+            subtitle: 'Type at least two characters, then select a city and region. Search text is sent to Open-Meteo for suggestions. Your location is never detected automatically.'}));
+        window.connect('close-request', () => { suggestions.destroy(); return false; });
         const units = new Adw.ComboRow({title: 'Temperature units', model: Gtk.StringList.new(['Celsius · °C', 'Fahrenheit · °F']), selected: settings.get_string('weather-units') === 'fahrenheit' ? 1 : 0});
         units.connect('notify::selected', () => settings.set_string('weather-units', units.selected ? 'fahrenheit' : 'celsius'));
         weather.add(units);

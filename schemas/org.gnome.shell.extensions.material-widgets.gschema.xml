@@ -16,6 +16,7 @@
     <key name="previous-layout" type="s"><default>'{}'</default><summary>Layout saved before redesign</summary></key>
     <key name="snap" type="b"><default>true</default><summary>Arrange widgets on a 24-pixel grid</summary></key>
     <key name="weather-city" type="s"><default>'London'</default><summary>Weather city search</summary></key>
+    <key name="weather-location" type="s"><default>''</default><summary>Manually selected weather city and coordinates</summary></key>
     <key name="weather-units" type="s"><choices><choice value="celsius"/><choice value="fahrenheit"/></choices><default>'celsius'</default><summary>Temperature unit</summary></key>
     <key name="weather-cache" type="s"><default>'{}'</default><summary>Last successful weather response</summary></key>
     <key name="adaptive-colors" type="b"><default>false</default><summary>Derive widget colors from the wallpaper</summary></key>
