@@ -116,7 +116,7 @@ export function render(id, box, c, ctx) {
         return;
     }
     if (id === 'calendar') {
-        if (ctx.owner._calendarBack) {renderMedia(box, c, ctx); return;}
+        if (!ctx.inPanel && ctx.owner._calendarBack) {renderMedia(box, c, ctx); return;}
         const now = new Date();
         const date = new Date(now.getFullYear(), now.getMonth() + ctx.month, 1);
         const header = row();

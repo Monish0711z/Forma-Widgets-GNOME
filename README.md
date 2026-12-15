@@ -8,7 +8,7 @@ Independent widgets, a shared dashboard, and a compact pill that follows your da
 Wallpaper-inspired colors, translucent surfaces, and native GNOME controls.
 
 ![GNOME Shell 51](https://img.shields.io/badge/GNOME_Shell-51-99c1f1)
-![Version 31](https://img.shields.io/badge/version-31-c4b5fd)
+![Version 32](https://img.shields.io/badge/version-32-c4b5fd)
 
 [Install](#install) · [Desktop widgets](#desktop-widgets) · [Widget panel](#widget-panel) · [Adaptive pill](#adaptive-pill) · [Monochrome icons](https://github.com/Monish0711z/Monochrome-Icon-Pack-GNOME)
 
@@ -34,7 +34,7 @@ Forma's widget panel takes visual inspiration from [Caelestia Shell](https://git
 
 Open the Forma tray menu and enable **Arrange widgets** to drag widgets between grid positions. Enable **Resize widgets** to reveal the resize borders, then drag an edge or corner. Turn the editing mode off when finished. Right-click a widget for its options, or open **Forma Studio** for the full settings.
 
-The calendar also has a media face. Double-click it to switch between the calendar and playback controls.
+Double-click a desktop calendar to switch between its calendar and media faces. In the merged panel, the calendar stays on its date view and playback controls have their own tile.
 
 ![Calendar media face with album art and playback controls](docs/screenshots/media-widget.png)
 

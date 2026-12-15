@@ -53,42 +53,55 @@ export class NativePanel {
         this.container = this.header = this.close = null;
     }
 
-    _move(actor, target) {
-        const parent = actor.get_parent();
-        if (!parent || parent === target) return;
-        if (!this.origins.has(actor)) {
-            const nativeParent = parent === this.leftHost ? Main.panel._leftBox :
-                parent === this.pillHost || parent === this.rightHost ? Main.panel._rightBox : parent;
-            this.origins.set(actor, {parent: nativeParent, index: nativeParent === parent ?
-                parent.get_children().indexOf(actor) : nativeParent.get_n_children()});
-        }
-        parent.remove_child(actor);
-        target.add_child(actor);
+    _moveControls(source, target, nativeParent) {
+        if (source === target) return;
+        const children = source.get_children();
+        const nextIndex = nativeParent.get_n_children();
+        children.forEach((actor, index) => {
+            if (actor === this.close) return;
+            // Snapshot positions before removing siblings from the native box.
+            if (!this.origins.has(actor)) {
+                this.origins.set(actor, {parent: nativeParent,
+                    index: source === nativeParent ? index : nextIndex + index});
+            }
+            this._closeMenuFor(actor);
+            source.remove_child(actor);
+            target.add_child(actor);
+        });
+    }
+
+    _closeMenuFor(actor) {
+        const menu = Main.panel.menuManager.activeMenu;
+        const anchor = menu?.sourceActor;
+        if (menu?.isOpen && anchor && (actor === anchor || actor.contains(anchor)))
+            menu.close();
     }
 
     placePillControls(show) {
         if (!this.saved) { this._returnItems(); return; }
         const target = show ? this.pillHost : this.rightHost;
+        const nativeRight = Main.panel._rightBox;
         // Include newly registered indicators, without touching controls owned by a dock.
-        for (const source of [Main.panel._rightBox, this.pillHost, this.rightHost]) {
-            if (source === target) continue;
-            for (const actor of source.get_children()) {
-                if (actor !== this.close) this._move(actor, target);
-            }
-        }
+        for (const source of [nativeRight, this.pillHost, this.rightHost])
+            this._moveControls(source, target, nativeRight);
     }
 
     _returnItems() {
+        const returning = [];
         for (const [box, fallback] of [[this.leftHost, Main.panel._leftBox],
             [this.rightHost, Main.panel._rightBox], [this.pillHost, Main.panel._rightBox]]) {
             for (const actor of box.get_children()) {
                 if (actor === this.close) continue;
                 const origin = this.origins.get(actor);
-                box.remove_child(actor);
-                const parent = origin?.parent ?? fallback;
-                parent.insert_child_at_index(actor, Math.min(origin?.index ?? parent.get_n_children(), parent.get_n_children()));
-                this.origins.delete(actor);
+                returning.push({actor, box, parent: origin?.parent ?? fallback,
+                    index: origin?.index ?? Infinity});
             }
+        }
+        returning.sort((a, b) => a.index - b.index);
+        for (const {actor, box, parent, index} of returning) {
+            this._closeMenuFor(actor);
+            box.remove_child(actor);
+            parent.insert_child_at_index(actor, Math.min(index, parent.get_n_children()));
         }
         // A dock can have taken an item. Its remembered Forma parent remains
         // alive, and a later sync returns that item when the dock releases it.
@@ -100,17 +113,18 @@ export class NativePanel {
         const bar = layout.panelBox;
         const record = layout._trackedActors.find(item => item.actor === bar);
         if (!record) { this.reservation = null; return; }
-        if (release) {
-            if (this.reservation || !record.affectsStruts) return;
-            this.reservation = {affectsStruts: record.affectsStruts, trackFullscreen: record.trackFullscreen};
-            layout.untrackChrome(bar);
-            layout.trackChrome(bar, {...this.reservation, affectsStruts: false});
-        } else if (this.reservation) {
-            const params = {affectsStruts: this.reservation.affectsStruts,
-                trackFullscreen: record.trackFullscreen};
+        if (release && record.affectsStruts) {
+            // Keep the chrome record and its fullscreen visibility handlers
+            // intact. Only the work-area reservation changes.
+            this.reservation = record;
+            record.affectsStruts = false;
+            layout._queueUpdateRegions();
+        } else if (!release && this.reservation) {
+            if (this.reservation === record) {
+                record.affectsStruts = true;
+                layout._queueUpdateRegions();
+            }
             this.reservation = null;
-            layout.untrackChrome(bar);
-            layout.trackChrome(bar, params);
         }
     }
 
@@ -134,7 +148,7 @@ export class NativePanel {
             this._mountHeader();
             this.host.show();
         }
-        for (const actor of panel._leftBox.get_children()) this._move(actor, this.leftHost);
+        this._moveControls(panel._leftBox, this.leftHost, panel._leftBox);
         if (date && panel.contains(date)) date.hide();
         panel.add_style_class_name('forma-panel-frame');
         // The transparent native frame must let clicks reach Forma's pill.

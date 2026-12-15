@@ -245,7 +245,8 @@ export default class FormaExtension extends Extension {
         this._panelLayout.extraRows = filledPanelRows(items.filter(item => !this._panelLayout.dashboard[item.id]), panelRect.contentWidth);
         const extraSizes = Object.fromEntries(this._panelLayout.extraRows.flatMap(row => row.items.map(item => [item.id, item])));
         if (arrange) this._drawGrid();
-        this._media.setVisible(config.calendar.enabled && this._calendarBack);
+        const calendarInPanel = this._settings.get_boolean('panel-mode') && config.calendar.inPanel;
+        this._media.setVisible(config.calendar.enabled && !calendarInPanel && this._calendarBack);
         for (const id of IDS) {
             let c = {...config[id]};
             if (!c.enabled) continue;
@@ -317,7 +318,7 @@ export default class FormaExtension extends Extension {
             this._layer.add_child(actor);
             this._cards.push(actor);
             actor._formaUpdates = [];
-            actor._formaContext = {settings: this._settings, weather: this._weather, month: this._month,
+            actor._formaContext = {inPanel, settings: this._settings, weather: this._weather, month: this._month,
                 owner: this, actor, updates: actor._formaUpdates, rebuild: () => this._queueBuild()};
             if (!c.dashboard || !renderDashboard(id, content, c, actor._formaContext)) render(id, content, c, actor._formaContext);
             this._updates.push(() => {for (const update of actor._formaUpdates) update();});
@@ -349,7 +350,7 @@ export default class FormaExtension extends Extension {
                 if (event.get_button() !== 1 || edit) return Clutter.EVENT_PROPAGATE;
                 if (id === 'analog') updateConfig(this._settings, id, {shape: c.shape === 'flower' ? 'rounded' : 'flower'});
                 else if (id === 'clock') updateConfig(this._settings, id, {expanded: !c.expanded});
-                else if (id === 'calendar') {
+                else if (id === 'calendar' && !inPanel) {
                     const [x, y] = event.get_coords(), t = event.get_time() || GLib.get_monotonic_time() / 1000;
                     const previous = this._calendarClick;
                     this._calendarClick = {x, y, t};
@@ -359,7 +360,7 @@ export default class FormaExtension extends Extension {
                 }
                 return Clutter.EVENT_PROPAGATE;
             });
-            if (id === 'calendar') this._connectWidget(actor, 'key-press-event', (_actor, event) => {
+            if (id === 'calendar' && !inPanel) this._connectWidget(actor, 'key-press-event', (_actor, event) => {
                 if (!edit && global.stage.get_key_focus() === actor && [Clutter.KEY_Return, Clutter.KEY_space].includes(event.get_key_symbol())) {
                     this._flipCalendar(actor); return Clutter.EVENT_STOP;
                 }
@@ -377,7 +378,7 @@ export default class FormaExtension extends Extension {
     }
 
     _flipCalendar(actor = this._cards.find(card => card._formaId === 'calendar')) {
-        if (!actor || this._calendarFlip || this._dragging || this._stopping) return;
+        if (!actor || actor._formaPanel || this._calendarFlip || this._dragging || this._stopping) return;
         const face = actor._formaFace;
         const swap = () => {
             this._calendarBack = !this._calendarBack;
@@ -515,7 +516,7 @@ export default class FormaExtension extends Extension {
         manager.addMenu(menu);
         Main.uiGroup.add_child(menu.actor); menu.actor.hide(); this._menus.push(menu);
         menu.addAction(`Customize ${NAMES[id]}…`, () => this.openPreferences());
-        if (id === 'calendar') menu.addAction(this._calendarBack ? 'Flip to calendar' : 'Flip to now playing', () => this._flipCalendar(actor));
+        if (id === 'calendar' && !actor._formaContext.inPanel) menu.addAction(this._calendarBack ? 'Flip to calendar' : 'Flip to now playing', () => this._flipCalendar(actor));
         const shapes = new PopupMenu.PopupSubMenuMenuItem('Change shape');
         for (const shape of SHAPES) shapes.menu.addAction(shape[0].toUpperCase() + shape.slice(1), () => updateConfig(this._settings, id, {shape}));
         menu.addMenuItem(shapes);

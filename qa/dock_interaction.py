@@ -6,7 +6,7 @@ import time
 
 def run(evaluate, screenshot, log):
     time.sleep(15)
-    evaluate("Main.overview.hide();Main.messageTray.hide();global.forma=Main.extensionManager.lookup('forma-widgets@forma.desktop').stateObj;global.forma._settings.set_boolean('panel-mode',true);global.forma._wallpaper.interface.set_boolean('enable-animations',true);true")
+    evaluate("Main.overview.hide();Main.messageTray.hide();global.forma=Main.extensionManager.lookup('forma-widgets@forma.desktop').stateObj;global.nativeChrome=Main.layoutManager._trackedActors.find(item=>item.actor===Main.layoutManager.panelBox);global.forma._settings.set_boolean('panel-mode',true);global.forma._wallpaper.interface.set_boolean('enable-animations',true);true")
     evaluate("global.extSettings=Gio.Settings.new('org.gnome.shell');global.extSettings.set_strv('enabled-extensions',[...global.extSettings.get_strv('enabled-extensions'),'dash-to-dock@micxgx.gmail.com']);true")
     time.sleep(1.5)
     evaluate("Main.extensionManager.lookup('dash-to-dock@micxgx.gmail.com').state===1")
@@ -25,8 +25,8 @@ def run(evaluate, screenshot, log):
             time.sleep(0.5)
             evaluate("!global.forma._panel.tab.visible && !global.forma._panel.actor.visible")
             evaluate("global.dockChanges=0;true")
-            for x in [600, 720, 840, 720, 600, 720]:
-                evaluate(f"global.pointer.notify_absolute_motion(GLib.get_monotonic_time(),{x},1);global.forma._panel.refreshPill();true")
+            for x, y in [(600, 1), (720, 1), (840, 1), (720, 995), (600, 998), (720, 999), (720, 800)]:
+                evaluate(f"global.pointer.notify_absolute_motion(GLib.get_monotonic_time(),{x},{y});global.forma._panel.refreshPill();true")
                 time.sleep(0.08)
                 evaluate("!global.forma._panel.actor.visible && !global.forma._panel.tab.visible && Main.panel.get_parent()===Main.layoutManager.panelBox")
             evaluate("global.dockChanges===0")
@@ -48,6 +48,7 @@ def run(evaluate, screenshot, log):
         evaluate("for(const id of global.dockWatches)global.realDock.disconnect(id);Main.panel.disconnect(global.heightWatch);global.panelHeightChanges")
         evaluate("Main.panel.get_parent()===Main.layoutManager.panelBox")
         evaluate("global.panelHeightChanges<=2")
+        evaluate("Main.layoutManager._trackedActors.find(item=>item.actor===Main.layoutManager.panelBox)===global.nativeChrome")
         print('REAL_DASH_TO_DOCK_FULLSCREEN_AND_APP_GRID_OK', flush=True)
     finally:
         app.terminate()
