@@ -41,6 +41,54 @@
 
 #panel.forma-panel-frame { background-color: transparent; background-image: none; box-shadow: none; border-color: transparent; }
 
+.forma-wide-pill { background-gradient-direction: horizontal; border-radius: 0; }
+#panel.forma-expanded-pill {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+    border-radius: 0;
+    color: #24242e;
+}
+#panel.forma-expanded-pill-dark { color: #f2f3fa; }
+#panel.forma-expanded-pill .panel-button {
+    border-radius: 16px;
+    color: inherit;
+    text-shadow: none;
+    icon-shadow: none;
+}
+#panel.forma-expanded-pill .panel-button.forma-quick-trigger {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+    border-color: transparent;
+}
+#panel.forma-expanded-pill .panel-button.forma-quick-trigger:hover,
+#panel.forma-expanded-pill .panel-button.forma-quick-trigger:focus,
+#panel.forma-expanded-pill .panel-button.forma-quick-trigger:active,
+#panel.forma-expanded-pill .panel-button.forma-quick-trigger:checked {
+    background-color: rgba(128,128,128,0.22);
+    background-image: none;
+    box-shadow: none;
+    color: inherit;
+}
+#panel.forma-expanded-pill .forma-quick-trigger .system-status-icon { color: inherit; icon-shadow: none; }
+#panel.forma-expanded-pill .clock { background-color: rgba(128,128,128,0.18); border-radius: 16px; }
+#panel.forma-expanded-pill .workspace-dot { background-color: #424253; }
+#panel.forma-expanded-pill-dark .workspace-dot { background-color: #e0e4f0; }
+.forma-wide-tools { spacing: 8px; padding: 0 8px; }
+.forma-wide-weather { spacing: 7px; }
+.forma-wide-status { padding: 3px 10px; border-radius: 16px; }
+.forma-status-popup .popup-menu-item:insensitive { color: inherit; }
+.forma-status-columns { spacing: 18px; }
+.forma-status-content { padding: 14px 16px; }
+.forma-status-notification { padding: 7px 10px; border-radius: 12px; }
+.forma-status-notification:focus, .forma-status-notification:hover {
+    box-shadow: inset 0 0 0 1px rgba(128,128,128,0.45);
+}
+.forma-status-notification-title { font-weight: 600; }
+.forma-status-popup .forma-status-date { font-weight: 600; }
+#panel.forma-expanded-pill .forma-wide-search { padding: 0 9px; }
+
 .forma-native-panel { background-color: transparent; background-image: none; box-shadow: none; border-radius: 12px; color: inherit; }
 
 .forma-native-panel .panel-button { color: inherit; text-shadow: none; icon-shadow: none; }

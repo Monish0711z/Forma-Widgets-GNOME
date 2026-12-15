@@ -83,6 +83,9 @@ for key, value in [('picture-uri', ''), ('picture-uri-dark', ''), ('primary-colo
 subprocess.run(['gsettings','set','org.gnome.desktop.interface','enable-animations','false'],check=True)
 subprocess.run(['gsettings','set','org.gnome.desktop.interface','enable-hot-corners','false'],check=True)
 log = open(project / 'qa/shell.log', 'w')
+file_search = None
+if '--dock-stress' in sys.argv:
+    file_search = subprocess.Popen(['gjs', '-m', str(project / 'qa/mock-file-search.js')], stdout=log, stderr=log)
 shell = subprocess.Popen(['gnome-shell', '--headless', '--wayland', '--no-x11',
                           '--virtual-monitor=1440x1000', *(['--virtual-monitor=1280x900'] if '--two-displays' in sys.argv else []), '--wayland-display=forma-test'], stdout=log, stderr=log)
 prefs = None
@@ -483,6 +486,9 @@ finally:
     if shell.poll() is None:
         evaluate("if(global.forma && !global.forma._stopping) global.forma.disable();true")
     shell.terminate()
+    if file_search:
+        file_search.terminate()
+        file_search.wait(timeout=3)
     lyrics_server.shutdown();lyrics_server.server_close()
     try:
         shell.wait(timeout=8)

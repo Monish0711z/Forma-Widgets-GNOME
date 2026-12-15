@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import St from 'gi://St';
 import Shell from 'gi://Shell';
 import Pango from 'gi://Pango';
@@ -298,14 +299,25 @@ export class WidgetPanel {
         if (!Main.layoutManager.primaryMonitor) return;
         const fullscreen = this._isFullscreen();
         const useNativeBar = !fullscreen && this._needsNativeBar();
-        const animateHandoff = useNativeBar && this.nativePanel.saved && this._visible &&
-            !Main.overview.visible && !Main.sessionMode.isLocked &&
-            this.owner._wallpaper.interface.get_boolean('enable-animations');
-        if (!useNativeBar || Main.sessionMode.isLocked) this.nativePanel.finishMaximizeFade();
+        this._nativeBarForWindow = useNativeBar;
+        const visible = this._visible && !Main.sessionMode.isLocked;
+        const showWidePill = useNativeBar && visible && !Main.overview.visible &&
+            Main.panel.mapped && Main.panel.opacity > 0;
+        const animations = this.owner._wallpaper.interface.get_boolean('enable-animations');
+        const animateHandoff = this.tab.mapped && animations;
+        const pillWidth = this.tab.width + this.pillControlsWidth;
+        const weather = this.owner._weather.data?.data.current;
+        if (!showWidePill) {
+            const collapse = animations && visible && !fullscreen && !useNativeBar && !Main.overview.visible;
+            this.nativePanel.hideWidePill(collapse ? pillWidth : null);
+        }
         if (fullscreen || useNativeBar) this._hideForWindow();
-        this.nativePanel.sync(this._visible && !Main.sessionMode.isLocked && !useNativeBar,
+        this.nativePanel.sync(visible && !useNativeBar,
             !this.owner._panelOpen && !fullscreen, fullscreen);
-        if (animateHandoff) this.nativePanel.fadeInAfterMaximize();
+        if (showWidePill) {
+            const use24h = this.owner._settings.get_boolean('use-24h');
+            this.nativePanel.showWidePill({palette: this.pillPalette, pillWidth, animate: animateHandoff, weather, use24h});
+        }
         if (fullscreen || useNativeBar) return;
         const now = GLib.DateTime.new_now_local();
         const end = Number(this.owner._settings.get_int64('focus-end'));
@@ -330,7 +342,6 @@ export class WidgetPanel {
         const greeting=pillGreeting(this.owner._pillGreeting,Date.now(),this.pillVisible&&!playingSpotify&&focus.kind==='idle'&&!reminder&&media?.status!=='Playing'&&!this.editing&&this.owner._wallpaper.interface.get_boolean('enable-animations'));
         this.owner._pillGreeting=greeting.state;this.greetingMessage=greeting.message;
         this.lyricLabel.visible=Boolean(musicPill);this.lyricNext.visible=Boolean(greeting.message||focusActive||reminderPill);
-        const weather = this.owner._weather.data?.data.current;
         this.pillIcon.icon_name=musicPill?'audio-x-generic-symbolic':reminderPill?'alarm-symbolic':focus.kind==='paused'?'media-playback-pause-symbolic':'view-grid-symbolic';
         const reminderWhen=reminder?GLib.DateTime.new_from_unix_local(reminder.due).format(this.owner._settings.get_boolean('use-24h')?'%a %H:%M':'%a %I:%M %p'):'';
         if(focusActive){this.pillLabel.text=focus.title;this.lyricNext.text=reminder?`Next: ${reminder.title} · ${reminderWhen}`:focus.kind==='complete'?'A little progress. Take a breath.':'One thing at a time.';}
@@ -429,10 +440,32 @@ export class WidgetPanel {
         if (dock?.state !== ExtensionState.ACTIVE) return false;
         const workspace = global.workspace_manager.get_active_workspace();
         const monitor = Main.layoutManager.primaryIndex;
-        // Keep the handoff stable while menus or smaller windows take focus.
-        return workspace.list_windows().some(window => window.get_monitor() === monitor &&
-            !window.minimized && window.showing_on_its_workspace() &&
-            window.maximized_horizontally && window.maximized_vertically && !window.is_fullscreen());
+        const layout = this.owner._pillLastLayout;
+        const width = layout ? layout.width + layout.extraWidth : this.tab.width;
+        const left = Math.round(this.geometry.x + (this.geometry.width - width) / 2);
+        const top = this.work.y + 4;
+        // Keep the contact area anchored to the compact pill after it expands.
+        // A small margin on exit prevents switches during work-area adjustments.
+        const bottom = top + (layout?.height ?? 40) + (this._nativeBarForWindow ? 6 : 0);
+        return workspace.list_windows().some(window => {
+            if (window.get_monitor() !== monitor || window.minimized ||
+                !window.showing_on_its_workspace() || window.is_fullscreen()) return false;
+            if (window.maximized_horizontally && window.maximized_vertically) return true;
+            if (this.owner._panelOpen || window.get_window_type() !== Meta.WindowType.NORMAL) return false;
+            const frame = window.get_frame_rect();
+            return frame.x < left + width && frame.x + frame.width > left &&
+                frame.y <= bottom && frame.y + frame.height > top;
+        });
+    }
+
+    _queueWindowContactCheck() {
+        if (this._contactSource) return;
+        this._contactSource = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._contactSource = null;
+            if (this._needsNativeBar() !== this._nativeBarForWindow && !this._isFullscreen())
+                this.refreshPill();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _canReveal() {
@@ -445,6 +478,8 @@ export class WidgetPanel {
         const ids=['notify::fullscreen', 'notify::minimized', 'workspace-changed',
             'notify::maximized-horizontally', 'notify::maximized-vertically'].map(signal=>
             window.connect(signal,()=>this.refreshPill()));
+        for (const signal of ['position-changed', 'size-changed'])
+            ids.push(window.connect(signal, () => this._queueWindowContactCheck()));
         ids.push(window.connect('unmanaged',()=>{
             for(const id of this._windowSignals.get(window)??[])window.disconnect(id);
             this._windowSignals.delete(window);this.refreshPill();
@@ -570,6 +605,10 @@ export class WidgetPanel {
 
     destroy() {
         this._destroyed = true;
+        if (this._contactSource) {
+            GLib.source_remove(this._contactSource);
+            this._contactSource = null;
+        }
         this.search.destroy();
         this.nativePanel.detach();
         this.owner._performance.setActive(false);

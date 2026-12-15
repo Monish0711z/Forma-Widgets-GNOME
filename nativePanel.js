@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 import GObject from 'gi://GObject';
+import Pango from 'gi://Pango';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {weatherArt} from './art.js';
+import {rgba} from './model.js';
+import {condition} from './weather.js';
+import {PillSearch} from './pillSearch.js';
+import {column, renderCalendar, text} from './views.js';
 
 const CenteredPanelHeader = GObject.registerClass(
 class CenteredPanelHeader extends Clutter.LayoutManager {
@@ -55,6 +63,52 @@ export class NativePanel {
         this.pillHost = new St.BoxLayout({style_class: 'forma-pill-controls',
             visible: false, height: 32, reactive: true});
         this.origins = new Map();
+        this.wideControlOpacity = new Map();
+        this.quickTrigger = Main.panel.statusArea.quickSettings;
+        this.quickTrigger.add_style_class_name('forma-quick-trigger');
+        const bar = Main.layoutManager.panelBox;
+        this.widePill = new St.Widget({visible: false, style_class: 'forma-wide-pill'});
+        this.widePill.add_constraint(new Clutter.BindConstraint({
+            source: bar, coordinate: Clutter.BindCoordinate.ALL,
+        }));
+        this.widePill.set_pivot_point(0.5, 0.5);
+        bar.get_parent().insert_child_below(this.widePill, bar);
+        this.wideTools = new St.BoxLayout({visible: false, style_class: 'forma-wide-tools'});
+        this.wideWeather = new St.BoxLayout({style_class: 'forma-wide-weather',
+            y_align: Clutter.ActorAlign.CENTER});
+        this.wideWeatherIcon = new St.Bin({y_align: Clutter.ActorAlign.CENTER});
+        this.wideWeatherLabel = new St.Label({y_align: Clutter.ActorAlign.CENTER});
+        this.wideClock = new St.Label({style_class: 'forma-pill-digits', y_align: Clutter.ActorAlign.CENTER});
+        this.wideWeather.add_child(this.wideClock);
+        this.wideWeather.add_child(this.wideWeatherIcon);
+        this.wideWeather.add_child(this.wideWeatherLabel);
+        this.wideWeather.add_child(new St.Icon({icon_name: 'preferences-system-notifications-symbolic', icon_size: 14}));
+        this.wideStatus = new St.Button({accessible_name: 'Time, weather, and notifications', can_focus: true,
+            style_class: 'forma-wide-status', y_align: Clutter.ActorAlign.CENTER, child: this.wideWeather});
+        this.wideTools.add_child(this.wideStatus);
+        this.wideMenu = new PopupMenu.PopupMenu(this.wideStatus, 0.5, St.Side.TOP);
+        Main.uiGroup.add_child(this.wideMenu.actor);
+        this.wideMenu.box.add_style_class_name('forma-status-popup');
+        this.wideMenu.actor.hide();
+        Main.panel.menuManager.addMenu(this.wideMenu);
+        this.wideStatus.connect('clicked', () => {
+            if (!this.wideMenu.isOpen) {
+                this.wideSearch.dismiss();
+                this._fillWideMenu();
+            }
+            this.wideMenu.toggle();
+        });
+        this.wideEntry = new St.Entry({hint_text: 'Search apps and files', accessible_name: 'Search apps and files',
+            can_focus: true, width: 187, height: 26, y_align: Clutter.ActorAlign.CENTER,
+            style_class: 'forma-pill-search forma-wide-search'});
+        this.wideEntry.set_primary_icon(new St.Icon({icon_name: 'system-search-symbolic', icon_size: 15}));
+        this.wideTools.add_child(this.wideEntry);
+        this.wideSearch = new PillSearch(this.wideEntry, Main.uiGroup, null,
+            () => this.wideEntry.mapped && this.wideTools.visible && !Main.overview.visible, true);
+        this.wideSearch.popup.width = 352;
+        this.wideSearch.popup.connect('notify::visible', () => this._positionWideSearch());
+        this.wideEntry.clutter_text.connect('key-focus-in', () => this.wideMenu.close());
+        Main.panel._centerBox.add_child(this.wideTools);
     }
 
     attach(container, width, palette, header, indicator, close) {
@@ -203,26 +257,187 @@ export class NativePanel {
         }
     }
 
-    fadeInAfterMaximize() {
+    showWidePill({palette, pillWidth, animate, weather, use24h}) {
         const panel = Main.panel;
-        if (panel.opacity === 0 || panel.get_transition('opacity')) return;
-        const opacity = panel.opacity;
-        this.maximizeFadeOpacity = opacity;
-        panel.opacity = Math.round(opacity * 0.35);
-        panel.ease({
-            opacity,
-            duration: 180,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            onStopped: () => { this.maximizeFadeOpacity = undefined; },
-        });
+        const bar = Main.layoutManager.panelBox;
+        const expanded = panel.has_style_class_name('forma-expanded-pill');
+        panel.add_style_class_name('forma-expanded-pill');
+        if (palette._adaptive.dark)
+            panel.add_style_class_name('forma-expanded-pill-dark');
+        else
+            panel.remove_style_class_name('forma-expanded-pill-dark');
+        const surface = this.widePill;
+        const style = `background-gradient-start: ${rgba(palette.background, 94)};
+            background-gradient-end: ${rgba(palette.panel, 90)};`;
+        if (surface.style !== style) surface.style = style;
+        const sideWidth = Math.max(panel._leftBox.get_preferred_width(-1)[1],
+            panel._rightBox.get_preferred_width(-1)[1]);
+        this.wideTools.visible = bar.width - 2 * sideWidth >= 180;
+        this.wideEntry.visible = bar.width - 2 * sideWidth >= 390;
+        if (this.wideTools.visible) {
+            const date = panel.statusArea.dateMenu?.container;
+            if (!this.wideDate && date && panel.contains(date))
+                this.wideDate = {actor: date, visible: date.visible};
+            this.wideDate?.actor.hide();
+            this.wideEntry.style = `color: ${palette.foreground}; background-color: ${rgba(palette.foreground, 10)};`;
+            this.wideStatus.style = `color: ${palette.foreground}; background-color: ${rgba(palette.foreground, 10)};`;
+            this.wideMenu.box.style = `color: ${palette.foreground}; background-color: ${rgba(palette.panel, 98)};`;
+            this.wideSearch.setPalette(palette);
+            this.widePalette = palette;
+            this.wideUse24h = use24h;
+            this.wideClock.text = GLib.DateTime.new_now_local().format(use24h ? '%H:%M' : '%I:%M');
+            this._updateWideWeather(weather, palette.accent);
+        } else {
+            this._restoreWideDate();
+            this.wideMenu.close();
+        }
+        if (!this.wideEntry.visible || !this.wideTools.visible) this.wideSearch.dismiss();
+        if (expanded) return;
+        const start = surface.visible ? surface.scale_x : this._widePillScale(pillWidth);
+        surface.remove_all_transitions();
+        surface.scale_x = animate ? start : 1;
+        surface.opacity = 255;
+        surface.show();
+        if (!animate) return;
+        surface.ease({scale_x: 1, duration: 220, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+        for (const box of [panel._leftBox, panel._centerBox, panel._rightBox]) {
+            if (box.get_transition('opacity')) continue;
+            const opacity = box.opacity;
+            this.wideControlOpacity.set(box, opacity);
+            box.opacity = 0;
+            box.ease({opacity, delay: 160, duration: 110, mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                onStopped: () => this.wideControlOpacity.delete(box)});
+        }
     }
 
-    finishMaximizeFade() {
-        if (this.maximizeFadeOpacity === undefined) return;
-        const opacity = this.maximizeFadeOpacity;
-        this.maximizeFadeOpacity = undefined;
-        Main.panel.remove_transition('opacity');
-        Main.panel.opacity = opacity;
+    _updateWideWeather(weather, accent) {
+        const available = Boolean(weather && Number.isFinite(weather.weather_code) &&
+            Number.isFinite(weather.temperature_2m));
+        this.wideWeatherIcon.visible = available;
+        this.wideWeatherLabel.visible = available;
+        if (!available) return;
+        const report = condition(weather.weather_code, Boolean(weather.is_day));
+        const iconKey = `${report.kind}:${accent}`;
+        if (this.wideWeatherKey !== iconKey) {
+            this.wideWeatherIcon.set_child(weatherArt(report.kind, accent, 20));
+            this.wideWeatherKey = iconKey;
+        }
+        this.wideWeatherLabel.text = `${Math.round(weather.temperature_2m)}° ${report.text}`;
+    }
+
+    _fillWideMenu() {
+        const now = GLib.DateTime.new_now_local();
+        const twoColumns = Main.layoutManager.primaryMonitor.width >= 700;
+        const wrapper = new PopupMenu.PopupBaseMenuItem({
+            reactive: false, activate: false, can_focus: false, style_class: 'forma-status-content',
+        });
+        const content = new St.BoxLayout({
+            orientation: twoColumns ? Clutter.Orientation.HORIZONTAL : Clutter.Orientation.VERTICAL,
+            style_class: 'forma-status-columns',
+        });
+        const calendarColumn = column(10);
+        calendarColumn.width = 306;
+        const date = text(now.format(this.wideUse24h ? '%A, %B %e · %H:%M' : '%A, %B %e · %I:%M %p'),
+            'forma-status-date');
+        calendarColumn.add_child(date);
+        calendarColumn.add_child(text(this.wideWeatherLabel.visible ? this.wideWeatherLabel.text : 'Weather unavailable'));
+        const monthView = column(6);
+        monthView.accessible_name = 'Calendar';
+        calendarColumn.add_child(monthView);
+        const palette = {...this.widePalette, width: 306, padding: 0};
+        const showMonth = month => {
+            monthView.destroy_all_children();
+            renderCalendar(monthView, palette, month, showMonth);
+        };
+        showMonth(0);
+        const notifications = this._wideNotifications(twoColumns ? 5 : 2);
+        if (twoColumns) content.add_child(notifications);
+        content.add_child(calendarColumn);
+        if (!twoColumns) content.add_child(notifications);
+        wrapper.add_child(content);
+        this.wideMenu.removeAll();
+        this.wideMenu.addMenuItem(wrapper);
+    }
+
+    _wideNotifications(limit) {
+        const list = column(6);
+        list.width = 260;
+        list.add_child(text('Notifications', 'forma-status-date'));
+        const notifications = Main.messageTray.getSources().flatMap(source =>
+            source.notifications.map(notification => ({source, notification})));
+        notifications.sort((a, b) => b.notification.datetime.compare(a.notification.datetime));
+        for (const {source, notification} of notifications.slice(0, limit)) {
+            const details = column(3);
+            const sender = text(source.title, 'forma-small');
+            const title = text(notification.title, 'forma-status-notification-title');
+            for (const label of [sender, title, text(notification.body ?? '', 'forma-small')]) {
+                if (!label.text) {
+                    label.destroy();
+                    continue;
+                }
+                label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+                details.add_child(label);
+            }
+            const item = new St.Button({child: details, can_focus: true, x_expand: true,
+                accessible_name: `${source.title} · ${notification.title}`,
+                style_class: 'forma-status-notification',
+                style: `background-color: ${rgba(this.widePalette.foreground, 8)};`});
+            item.connect('clicked', () => {
+                this.wideMenu.close();
+                if (source.notifications.includes(notification)) notification.activate();
+            });
+            list.add_child(item);
+        }
+        if (!notifications.length) list.add_child(text('No notifications', 'forma-small'));
+        return list;
+    }
+
+    _positionWideSearch() {
+        if (!this.wideSearch.popup.visible) return;
+        const popup = this.wideSearch.popup;
+        const monitor = Main.layoutManager.primaryMonitor;
+        const [x, y] = this.wideEntry.get_transformed_position();
+        const centered = x + (this.wideEntry.width - popup.width) / 2;
+        popup.set_position(Math.round(Math.max(monitor.x + 8,
+            Math.min(centered, monitor.x + monitor.width - popup.width - 8))),
+        Math.round(y + this.wideEntry.height + 6));
+        popup.get_parent().set_child_above_sibling(popup, null);
+    }
+
+    _restoreWideDate() {
+        if (!this.wideDate) return;
+        if (Main.panel.contains(this.wideDate.actor))
+            this.wideDate.actor.visible = this.wideDate.visible;
+        this.wideDate = null;
+    }
+
+    _widePillScale(pillWidth) {
+        return Math.min(1, pillWidth / Math.max(1, Main.layoutManager.panelBox.width));
+    }
+
+    hideWidePill(pillWidth = null) {
+        const surface = this.widePill;
+        if (!surface.visible) return;
+        const expanded = Main.panel.has_style_class_name('forma-expanded-pill');
+        if (!expanded && pillWidth !== null) return;
+        surface.remove_all_transitions();
+        for (const [box, opacity] of this.wideControlOpacity) {
+            box.remove_transition('opacity');
+            box.opacity = opacity;
+        }
+        this.wideControlOpacity.clear();
+        this.wideSearch.dismiss();
+        this.wideMenu.close();
+        this._restoreWideDate();
+        this.wideTools.hide();
+        Main.panel.remove_style_class_name('forma-expanded-pill');
+        Main.panel.remove_style_class_name('forma-expanded-pill-dark');
+        if (pillWidth === null) {
+            surface.hide();
+            return;
+        }
+        surface.ease({scale_x: this._widePillScale(pillWidth), opacity: 0, duration: 180,
+            mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD, onComplete: () => surface.hide()});
     }
 
     get menuOpen() {
@@ -230,7 +445,10 @@ export class NativePanel {
     }
 
     restore(keepReservation = false) {
-        if (!keepReservation) this._setReservation(false);
+        if (!keepReservation) {
+            this.hideWidePill();
+            this._setReservation(false);
+        }
         this._returnItems();
         if (!this.saved) return;
         this._unmountHeader();
@@ -243,13 +461,17 @@ export class NativePanel {
     }
 
     destroy() {
-        this.finishMaximizeFade();
         this.restore();
+        this.quickTrigger.remove_style_class_name('forma-quick-trigger');
         this.leftHost.destroy();
         this.centerHost.destroy();
         this.rightHost.destroy();
         this.host.destroy();
         this.pillHost.destroy();
+        this.widePill.destroy();
+        this.wideSearch.destroy();
+        this.wideMenu.destroy();
+        this.wideTools.destroy();
         this.origins.clear();
     }
 }

@@ -2,11 +2,28 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {rgba} from './model.js';
 import {readText} from './fileIO.js';
+
+const FILES_APP = 'org.gnome.Nautilus';
+
+function callFiles(method, parameters, cancellable = null) {
+    return new Promise((resolve, reject) => {
+        Gio.DBus.session.call(FILES_APP, '/org/gnome/Nautilus/SearchProvider',
+            'org.gnome.Shell.SearchProvider2', method, parameters, null,
+            Gio.DBusCallFlags.NONE, 5000, cancellable, (connection, result) => {
+                try {
+                    resolve(connection.call_finish(result).deepUnpack());
+                } catch (error) {
+                    reject(error);
+                }
+            });
+    });
+}
 
 async function places(cancellable) {
     const items = new Map();
@@ -38,14 +55,15 @@ async function places(cancellable) {
 }
 
 export class PillSearch {
-    constructor(entry, layer, palette, canOpen) {
+    constructor(entry, layer, palette, canOpen, includeFiles = false) {
         this.entry = entry;
         this.palette = palette;
         this.canOpen = canOpen;
         this.popup = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, visible: false,
-            reactive: true, style_class: 'forma-results',
-            style: 'background-color: ' + rgba(palette.panel, 97) + '; color: ' + palette.foreground +
-                '; border: 1px solid ' + rgba(palette.foreground, 15) + ';'});
+            reactive: true, style_class: 'forma-results'});
+        if (palette) this.setPalette(palette);
+        this.fileSettings = includeFiles ? new Gio.Settings({schema_id: 'org.gnome.desktop.search-providers'}) : null;
+        this.files = [];
         layer.add_child(this.popup);
         const input = entry.clutter_text;
         this.apps = [];
@@ -87,11 +105,64 @@ export class PillSearch {
         });
     }
 
+    setPalette(palette) {
+        if (this.palette === palette && this.popup.style) return;
+        this.palette = palette;
+        this.popup.style = 'background-color: ' + rgba(palette.panel, 97) + '; color: ' + palette.foreground +
+            '; border: 1px solid ' + rgba(palette.foreground, 15) + ';';
+    }
+
+    _cancelFiles() {
+        if (this.fileDelay) {
+            GLib.source_remove(this.fileDelay);
+            this.fileDelay = null;
+        }
+        this.fileCancel?.cancel();
+        this.fileCancel = null;
+        this.fileQuery = null;
+        this.files = [];
+    }
+
+    _searchFiles(query) {
+        if (this.fileQuery === query) return;
+        this._cancelFiles();
+        if (!this.fileSettings || this.fileSettings.get_boolean('disable-external') ||
+            this.fileSettings.get_strv('disabled').includes(`${FILES_APP}.desktop`)) return;
+        this.fileQuery = query;
+        this.fileDelay = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 180, () => {
+            this.fileDelay = null;
+            const cancel = new Gio.Cancellable();
+            this.fileCancel = cancel;
+            this._loadFiles(query.split(/\s+/), cancel);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    async _loadFiles(terms, cancel) {
+        try {
+            const [ids] = await callFiles('GetInitialResultSet', new GLib.Variant('(as)', [terms]), cancel);
+            if (!ids.length || cancel.is_cancelled()) return;
+            const [results] = await callFiles('GetResultMetas', new GLib.Variant('(as)', [ids.slice(0, 4)]), cancel);
+            if (cancel.is_cancelled()) return;
+            this.files = results.map(result => ({
+                name: result.name.deepUnpack(), file: result.id.deepUnpack(),
+                icon: Gio.ThemedIcon.new('text-x-generic-symbolic'), detail: 'File',
+            }));
+            if (this.entry.clutter_text.has_key_focus()) this.update();
+        } catch {
+            // File results can be unavailable while the Files provider is starting.
+        }
+    }
+
     update() {
         const query = this.entry.get_text().trim().toLocaleLowerCase();
         this.popup.destroy_all_children();
         this.popup.hide();
-        if (!query || !this.canOpen()) return;
+        if (!query || !this.canOpen()) {
+            this._cancelFiles();
+            return;
+        }
+        if (this.fileSettings) this._searchFiles(query);
         const matches = [...this.places, ...this.apps].map(item => {
             const name = item.name.toLocaleLowerCase();
             const extra = (item.keywords ?? item.detail).toLocaleLowerCase();
@@ -100,12 +171,17 @@ export class PillSearch {
             return {item, rank};
         }).filter(hit => hit.rank < 4).sort((a, b) => a.rank - b.rank || a.item.name.localeCompare(b.item.name));
         this.items = matches.slice(0, 5).map(hit => hit.item);
+        this.items.push(...this.files);
         this.items.push({name: 'Search in GNOME', icon: Gio.ThemedIcon.new('system-search-symbolic')});
         this.rows = this.items.map((item, index) => {
             const row = new St.BoxLayout({style: 'spacing: 10px;', width: Math.max(1, this.popup.width - 44)});
             row.add_child(new St.Icon({gicon: item.icon ?? Gio.ThemedIcon.new('application-x-executable-symbolic'), icon_size: 20}));
-            row.add_child(new St.Label({text: item.name, x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
-            if (item.detail) row.add_child(new St.Label({text: item.app ? 'App' : 'Place', opacity: 165, y_align: Clutter.ActorAlign.CENTER}));
+            const label = new St.Label({text: item.name, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+            label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            row.add_child(label);
+            if (item.detail)
+                row.add_child(new St.Label({text: item.app ? 'App' : item.file ? 'File' : 'Place',
+                    opacity: 165, y_align: Clutter.ActorAlign.CENTER}));
             const button = new St.Button({child: row, style_class: 'forma-result', x_expand: true, track_hover: true,
                 x_align: Clutter.ActorAlign.FILL});
             button.connect('clicked', () => this.activate(index));
@@ -133,6 +209,10 @@ export class PillSearch {
         try {
             if (item.app) {
                 item.app.launch([], global.create_app_launch_context(0, -1));
+            } else if (item.file) {
+                callFiles('ActivateResult', new GLib.Variant('(sasu)',
+                    [item.file, query.split(/\s+/), global.get_current_time()]))
+                    .catch(error => Main.notifyError('Could not open file', error.message));
             } else if (item.uri) {
                 Gio.AppInfo.launch_default_for_uri_async(item.uri, global.create_app_launch_context(0, -1), null,
                     (_source, result) => {
@@ -149,6 +229,7 @@ export class PillSearch {
     }
 
     dismiss() {
+        this._cancelFiles();
         this.popup.hide();
         if (this.entry.get_text()) this.entry.set_text('');
     }
@@ -156,6 +237,7 @@ export class PillSearch {
     destroy() {
         if (this.destroyed) return;
         this.destroyed = true;
+        this._cancelFiles();
         this.placesCancel?.cancel();
         this.placesCancel = null;
         for (const signal of this.inputSignals) this.entry.clutter_text.disconnect(signal);

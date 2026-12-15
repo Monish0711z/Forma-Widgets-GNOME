@@ -8,7 +8,7 @@ Independent widgets, a shared dashboard, and a compact pill that follows your da
 Wallpaper-inspired colors, translucent surfaces, and native GNOME controls.
 
 ![GNOME Shell 51](https://img.shields.io/badge/GNOME_Shell-51-99c1f1)
-![Version 37](https://img.shields.io/badge/version-37-c4b5fd)
+![Version 38](https://img.shields.io/badge/version-38-c4b5fd)
 
 [Install](#install) · [Desktop widgets](#desktop-widgets) · [Widget panel](#widget-panel) · [Adaptive pill](#adaptive-pill) · [Monochrome icons](https://github.com/Monish0711z/Monochrome-Icon-Pack-GNOME)
 
@@ -48,7 +48,7 @@ Enable **Merge widgets into panel** in the tray menu or Forma Studio. The widget
 
 Hardware readings depend on the sensors and drivers exposed by your system. Unsupported metrics may be unavailable.
 
-The available GNOME top-bar controls integrate into the panel, with the duplicate clock hidden. GNOME’s top-bar actor stays in its original container so docks retain stable layout geometry. Controls return to the native bar for the Activities overview. With Dash to Dock active, Forma gives the native top bar back to GNOME while a maximized window is visible on the primary display. The merged controls return to Forma when the window is restored or minimized. Quick Settings keeps its native popup appearance. When a dock such as Dhruva already integrates the system controls, Forma leaves those controls in the dock. Dashboard and Performance share the same panel integration.
+The available GNOME top-bar controls integrate into the panel, with the duplicate clock hidden. GNOME’s top bar stays in its original container so docks retain stable layout geometry. Controls return to the native bar for the Activities overview. Quick Settings keeps its native popup appearance. When a dock such as Dhruva already integrates the system controls, Forma leaves those controls in the dock. Dashboard and Performance share the same panel integration.
 
 ## Adaptive pill
 
@@ -65,13 +65,15 @@ Hover over the pill to expand its information, then click it to open the panel. 
 
 ![Music pill with circular artwork and a lyric line](docs/screenshots/music-pill.png)
 
-The pill expands within its rounded shape. Widgets and the pill are included in workspace previews and switching animations. Native desktop stacking keeps application windows above the widget surfaces.
+With Dash to Dock active, the pill expands into a full-width bar with square corners when a window touches it or maximizes on the primary display. The bar keeps GNOME’s system controls and reserved top space. Click the time and weather to open Forma’s month calendar and recent notifications. Type in the adjacent search field for apps, places, and files. File results use GNOME Files’ search provider and respect GNOME’s search settings. The pill returns to its compact shape when the window moves away.
+
+Widgets and the pill are included in workspace previews and switching animations. Native desktop stacking keeps application windows above the widget surfaces.
 
 ## Install
 
 ### Extension Manager
 
-Forma is not yet listed on GNOME Extensions. Installation through Extension Manager will become available after the package is submitted and approved. The direct listing link will be added here when it exists. Until then, use the source installation below.
+Install Forma from source using the steps below. Availability through Extension Manager depends on GNOME Extensions approval.
 
 ### From source
 
@@ -126,7 +128,7 @@ To try this layout, [install Dhruva](https://extensions.gnome.org/extension/9495
 
 Weather uses [Open-Meteo](https://open-meteo.com/). Your selected city is sent for geocoding, then its coordinates are used for the forecast. Forma does not use device or IP geolocation. In Forma Studio, type at least two characters in the city field to see suggestions with region and country. Select a result to save that specific city and its coordinates, or apply a manually typed city. Suggestions send the typed search text to Open-Meteo after a short pause. No IP geolocation or device location detection is used.
 
-Media information comes from local MPRIS players. Artwork may be fetched from the HTTPS URL supplied by a player. Spotify lyrics are requested from [LRCLIB](https://lrclib.net/) using track metadata. No Spotify account connection or API key is required. Lyrics availability varies by track. Focus settings, notes and reminders are stored locally in GNOME settings.
+Media information comes from local MPRIS players. Artwork may be fetched from the HTTPS URL supplied by a player. Spotify lyrics are requested from [LRCLIB](https://lrclib.net/) using track metadata. No Spotify account connection or API key is required. Lyrics availability varies by track. Focus settings, notes and reminders are stored locally in GNOME settings. The expanded bar reads notifications from the current GNOME session and sends file searches to the local GNOME Files provider over D-Bus.
 
 The published screenshots hide city labels for privacy. Their remaining contents are retained. Wallpaper, application icons and album artwork shown in screenshots belong to their respective creators and are not supplied as reusable assets by this project.
 

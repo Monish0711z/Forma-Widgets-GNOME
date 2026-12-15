@@ -28,6 +28,39 @@ function heading(box, title, c, right = null) {
     box.add_child(line);
 }
 
+export function renderCalendar(box, c, month, changeMonth) {
+    const now = new Date();
+    const date = new Date(now.getFullYear(), now.getMonth() + month, 1);
+    const header = row();
+    header.add_child(text(date.toLocaleDateString(undefined, {month: 'long'}), 'forma-title'));
+    header.add_child(spacer());
+    header.add_child(button('‹', c, () => changeMonth(month - 1)));
+    header.add_child(button('›', c, () => changeMonth(month + 1)));
+    box.add_child(header);
+    const sub = row();
+    sub.add_child(text(`${date.getFullYear()}`, 'forma-small')); sub.add_child(spacer());
+    const today = button('Today', c, () => changeMonth(0));
+    sub.add_child(today); box.add_child(sub);
+    const grid = new St.Widget({layout_manager: new Clutter.GridLayout(), x_expand: true});
+    const cw = (c.width - c.padding * 2) / 7;
+    const cell = (value, x, y, today = false, dim = false) => {
+        const l = text(value, 'forma-day');
+        const bin = new St.Bin({width: cw, height: 27, child: l,
+            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
+        l.x_align = l.y_align = Clutter.ActorAlign.CENTER;
+        if (today) bin.style = `border-radius: 14px; color: ${c.background}; background-color: ${c.accent};`;
+        if (dim) l.opacity = 95;
+        grid.layout_manager.attach(bin, x, y, 1, 1);
+    };
+    ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach((d, i) => cell(d, i, 0, false, true));
+    const offset = (date.getDay() + 6) % 7;
+    for (let i = 0; i < 42; i++) {
+        const d = new Date(date.getFullYear(), date.getMonth(), i - offset + 1);
+        cell(d.getDate(), i % 7, 1 + Math.floor(i / 7), d.toDateString() === now.toDateString(), d.getMonth() !== date.getMonth());
+    }
+    box.add_child(grid);
+}
+
 export function render(id, box, c, ctx) {
     if (id === 'avatar') {
         const state = {happyUntil: 0, lookX: 0, animate: ctx.settings.get_boolean('playful') && c.playful &&
@@ -117,36 +150,11 @@ export function render(id, box, c, ctx) {
     }
     if (id === 'calendar') {
         if (!ctx.inPanel && ctx.owner._calendarBack) {renderMedia(box, c, ctx); return;}
+        renderCalendar(box, c, ctx.month, month => {
+            ctx.owner._month = month;
+            ctx.rebuild();
+        });
         const now = new Date();
-        const date = new Date(now.getFullYear(), now.getMonth() + ctx.month, 1);
-        const header = row();
-        header.add_child(text(date.toLocaleDateString(undefined, {month: 'long'}), 'forma-title'));
-        header.add_child(spacer());
-        header.add_child(button('‹', c, () => {ctx.owner._month--; ctx.rebuild();}));
-        header.add_child(button('›', c, () => {ctx.owner._month++; ctx.rebuild();}));
-        box.add_child(header);
-        const sub = row();
-        sub.add_child(text(`${date.getFullYear()}`, 'forma-small')); sub.add_child(spacer());
-        const today = button('Today', c, () => {ctx.owner._month = 0; ctx.rebuild();});
-        sub.add_child(today); box.add_child(sub);
-        const grid = new St.Widget({layout_manager: new Clutter.GridLayout(), x_expand: true});
-        const cw = (c.width - c.padding * 2) / 7;
-        const cell = (value, x, y, today = false, dim = false) => {
-            const l = text(value, 'forma-day');
-            const bin = new St.Bin({width: cw, height: 27, child: l,
-                x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
-            l.x_align = l.y_align = Clutter.ActorAlign.CENTER;
-            if (today) bin.style = `border-radius: 14px; color: ${c.background}; background-color: ${c.accent};`;
-            if (dim) l.opacity = 95;
-            grid.layout_manager.attach(bin, x, y, 1, 1);
-        };
-        ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach((d, i) => cell(d, i, 0, false, true));
-        const offset = (date.getDay() + 6) % 7;
-        for (let i = 0; i < 42; i++) {
-            const d = new Date(date.getFullYear(), date.getMonth(), i - offset + 1);
-            cell(d.getDate(), i % 7, 1 + Math.floor(i / 7), d.toDateString() === now.toDateString(), d.getMonth() !== date.getMonth());
-        }
-        box.add_child(grid);
         const stamp = now.toDateString();
         ctx.updates.push(() => {if (new Date().toDateString() !== stamp) ctx.rebuild();});
         return;
