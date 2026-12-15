@@ -8,7 +8,7 @@ Independent widgets, a shared dashboard, and a compact pill that follows your da
 Wallpaper-inspired colors, translucent surfaces, and native GNOME controls.
 
 ![GNOME Shell 51](https://img.shields.io/badge/GNOME_Shell-51-99c1f1)
-![Version 38](https://img.shields.io/badge/version-38-c4b5fd)
+![Version 39](https://img.shields.io/badge/version-39-c4b5fd)
 
 [Install](#install) · [Desktop widgets](#desktop-widgets) · [Widget panel](#widget-panel) · [Adaptive pill](#adaptive-pill) · [Monochrome icons](https://github.com/Monish0711z/Monochrome-Icon-Pack-GNOME)
 
@@ -62,6 +62,8 @@ Hover over the pill to expand its information, then click it to open the panel. 
 - Focus countdown and the next saved reminder.
 - Album artwork and available Spotify lyrics while music plays.
 - Occasional greetings when idle.
+
+The compact pill keeps a translucent gradient behind the workspace and system controls across wallpapers. A faint outline wraps the pill on light backgrounds.
 
 ![Music pill with circular artwork and a lyric line](docs/screenshots/music-pill.png)
 

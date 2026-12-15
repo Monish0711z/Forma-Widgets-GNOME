@@ -125,7 +125,15 @@ export class WidgetPanel {
         this.pillWallpaper=new St.Widget({width:monitor.width,height:monitor.height});this.pillBlurSurface.add_child(this.pillWallpaper);
         this.pillBackground=new Background.BackgroundManager({container:this.pillWallpaper,monitorIndex:Main.layoutManager.primaryIndex,controlPosition:false});
         this.pillBlurEffect=new Shell.BlurEffect({radius:Math.max(12,Math.min(28,pillStyle.blur*0.55)),brightness:pillStyle.blurBrightness,mode:Shell.BlurMode.ACTOR});
-        this.pillBlurSurface.add_effect(this.pillBlurEffect);roundGlass(this.pillBackdrop,1000);
+        this.pillBlurSurface.add_effect(this.pillBlurEffect);
+        if (!pillStyle._adaptive.dark) {
+            this.pillOutline = new St.Widget({style_class: 'forma-pill-outline'});
+            this.pillOutline.add_constraint(new Clutter.BindConstraint({
+                source: this.pillBlurSurface, coordinate: Clutter.BindCoordinate.SIZE,
+            }));
+            this.pillBackdrop.add_child(this.pillOutline);
+        }
+        roundGlass(this.pillBackdrop,1000);
         owner._layer.add_child(this.pillBackdrop);
         const pillContent = new St.BoxLayout({style: 'spacing: 8px;'});
         const iconHost=new St.Widget({width:20,height:20,y_align:Clutter.ActorAlign.CENTER,layout_manager:new Clutter.BinLayout()});
@@ -183,7 +191,6 @@ export class WidgetPanel {
         owner._layer.add_child(this.tab);
         roundGlass(this.tab,1000);
         this.pillControls = this.nativePanel.pillHost;
-        this.pillControls.style = 'color: ' + pillStyle.foreground + '; background-color: ' + rgba(pillStyle.panel, 25) + ';';
         this.pillSearch = new St.Entry({
             hint_text: 'Search', accessible_name: 'Search with GNOME',
             can_focus: true, visible: false, height: 32, width: 148,
@@ -195,7 +202,7 @@ export class WidgetPanel {
         this.workspaceDots = new St.BoxLayout({style: 'spacing: 6px;', y_align: Clutter.ActorAlign.CENTER});
         this.workspaceButton = new St.Button({
             child: this.workspaceDots, can_focus: true, height: 32,
-            style: `padding: 0 10px; border-radius: 16px; background-color: ${rgba(pillStyle.panel, 25)};`,
+            style_class: 'forma-pill-workspace',
         });
         this.workspaceButton.connect('clicked', () => {
             if (this._canReveal()) Main.overview.toggle();
@@ -289,7 +296,7 @@ export class WidgetPanel {
         for (let i = start; i < Math.min(count, start + 7); i++) {
             this.workspaceDots.add_child(new St.Widget({
                 width: i === active ? 20 : 6, height: 6, opacity: i === active ? 255 : 115,
-                style: 'border-radius: 3px; background-color: ' + this.pillPalette.foreground + ';',
+                style_class: 'forma-pill-workspace-dot',
             }));
         }
     }
