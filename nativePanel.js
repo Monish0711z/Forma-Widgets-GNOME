@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
+import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 // Keep GNOME's panel in its original chrome container. Docks and the overview
@@ -16,6 +17,43 @@ export class NativePanel {
         this.pillHost = new St.BoxLayout({style_class: 'forma-pill-controls',
             visible: false, height: 32, reactive: true});
         this.origins = new Map();
+        this.headerShortcut = this._makeQuickSettingsButton();
+        this.pillShortcut = this._makeQuickSettingsButton();
+    }
+
+    _makeQuickSettingsButton() {
+        const button = new St.Button({style_class: 'forma-quick-settings', can_focus: true,
+            accessible_name: 'Quick Settings',
+            child: new St.Icon({icon_name: 'preferences-system-symbolic', icon_size: 16})});
+        button.connect('clicked', () => Main.panel.toggleQuickSettings());
+        return button;
+    }
+
+    _showShortcuts(showPill) {
+        const panel = Main.panel;
+        if (this.originalClip === undefined) {
+            this.originalClip = panel.has_clip ? panel.get_clip() : null;
+            // Clip the bar visually without unmapping it or changing its size.
+            // Its existing popup lives elsewhere in Shell and still works.
+            panel.set_clip(0, 0, 0, 0);
+        }
+        const target = showPill ? this.pillShortcut : this.headerShortcut;
+        const other = showPill ? this.headerShortcut : this.pillShortcut;
+        other.get_parent()?.remove_child(other);
+        if (!target.get_parent()) {
+            if (showPill) this.pillHost.add_child(target);
+            else this.header.insert_child_below(target, this.close);
+        }
+    }
+
+    _restoreShortcuts() {
+        if (this.originalClip === undefined) return;
+        Main.panel.closeQuickSettings();
+        this.headerShortcut.get_parent()?.remove_child(this.headerShortcut);
+        this.pillShortcut.get_parent()?.remove_child(this.pillShortcut);
+        if (this.originalClip) Main.panel.set_clip(...this.originalClip);
+        else Main.panel.remove_clip();
+        this.originalClip = undefined;
     }
 
     attach(container, width, palette, header, indicator, close) {
@@ -47,6 +85,7 @@ export class NativePanel {
     }
 
     detach() {
+        this.headerShortcut.get_parent()?.remove_child(this.headerShortcut);
         this._unmountHeader();
         this.container.remove_child(this.host);
         this.pillHost.get_parent()?.remove_child(this.pillHost);
@@ -58,7 +97,7 @@ export class NativePanel {
         const children = source.get_children();
         const nextIndex = nativeParent.get_n_children();
         children.forEach((actor, index) => {
-            if (actor === this.close) return;
+            if (actor === this.close || actor === this.pillShortcut) return;
             // Snapshot positions before removing siblings from the native box.
             if (!this.origins.has(actor)) {
                 this.origins.set(actor, {parent: nativeParent,
@@ -91,7 +130,7 @@ export class NativePanel {
         for (const [box, fallback] of [[this.leftHost, Main.panel._leftBox],
             [this.rightHost, Main.panel._rightBox], [this.pillHost, Main.panel._rightBox]]) {
             for (const actor of box.get_children()) {
-                if (actor === this.close) continue;
+                if (actor === this.close || actor === this.pillShortcut) continue;
                 const origin = this.origins.get(actor);
                 returning.push({actor, box, parent: origin?.parent ?? fallback,
                     index: origin?.index ?? Infinity});
@@ -141,6 +180,13 @@ export class NativePanel {
             this.restore(true);
             return;
         }
+        const dashToDock = Main.extensionManager.lookup('dash-to-dock@micxgx.gmail.com');
+        if (dashToDock?.state === ExtensionState.ACTIVE) {
+            if (this.saved) this.restore(true);
+            this._showShortcuts(showPill);
+            return;
+        }
+        this._restoreShortcuts();
         if (!this.saved) {
             this._returnItems();
             this.saved = {reactive: panel.reactive, hadFrameClass: panel.has_style_class_name('forma-panel-frame'),
@@ -165,10 +211,12 @@ export class NativePanel {
     }
 
     get menuOpen() {
-        return Boolean(this.saved && Main.panel.menuManager.activeMenu?.isOpen);
+        if (this.saved) return Boolean(Main.panel.menuManager.activeMenu?.isOpen);
+        return this.originalClip !== undefined && Boolean(Main.panel.statusArea.quickSettings?.menu?.isOpen);
     }
 
     restore(keepReservation = false) {
+        this._restoreShortcuts();
         if (!keepReservation) this._setReservation(false);
         this._returnItems();
         if (!this.saved) return;
@@ -188,6 +236,8 @@ export class NativePanel {
         this.rightHost.destroy();
         this.host.destroy();
         this.pillHost.destroy();
+        this.headerShortcut.destroy();
+        this.pillShortcut.destroy();
         this.origins.clear();
     }
 }
