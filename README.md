@@ -8,7 +8,7 @@ Independent widgets, a shared dashboard, and a compact pill that follows your da
 Wallpaper-inspired colors, translucent surfaces, and native GNOME controls.
 
 ![GNOME Shell 51](https://img.shields.io/badge/GNOME_Shell-51-99c1f1)
-![Version 35](https://img.shields.io/badge/version-35-c4b5fd)
+![Version 36](https://img.shields.io/badge/version-36-c4b5fd)
 
 [Install](#install) · [Desktop widgets](#desktop-widgets) · [Widget panel](#widget-panel) · [Adaptive pill](#adaptive-pill) · [Monochrome icons](https://github.com/Monish0711z/Monochrome-Icon-Pack-GNOME)
 

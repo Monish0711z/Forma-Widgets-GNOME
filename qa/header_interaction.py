@@ -19,6 +19,8 @@ def run(evaluate, screenshot, log):
     evaluate("global.nativeIcons.every(icon=>icon.get_theme_node().get_length('icon-size')===16)")
     evaluate("Main.panel.statusArea['apps-menu'].get_theme_node().get_length('-natural-hpadding')>=6")
     evaluate("global.forma._panel.nativePanel.host.height===38 && Main.panel.get_parent()===Main.layoutManager.panelBox")
+    evaluate("global.header=global.forma._panel.nativePanel;Math.abs((global.header.centerHost.x+global.header.centerHost.width/2)-global.header.host.width/2)<=1")
+    evaluate("global.header.leftHost.x+global.header.leftHost.width<=global.header.centerHost.x && global.header.centerHost.x+global.header.centerHost.width<=global.header.rightHost.x")
     screenshot('header-graphite-fixed.png')
     evaluate("global.forma._panel.setOpen(false,false);true")
     app = subprocess.Popen(['gjs', '-c', "imports.gi.versions.Gtk='4.0';const Gtk=imports.gi.Gtk;const app=new Gtk.Application({application_id:'dev.forma.HeaderQA'});app.connect('activate',()=>new Gtk.ApplicationWindow({application:app,title:'Forma Header QA',default_width:600,default_height:400}).present());app.run([]);"], stdout=log, stderr=log,

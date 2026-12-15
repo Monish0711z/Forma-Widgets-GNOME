@@ -1,17 +1,55 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
+import GObject from 'gi://GObject';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+const CenteredPanelHeader = GObject.registerClass(
+class CenteredPanelHeader extends Clutter.LayoutManager {
+    vfunc_get_preferred_width(container, forHeight) {
+        const widths = container.get_children().map(child => child.get_preferred_width(forHeight));
+        const gap = container.get_theme_node().get_length('spacing');
+        return [0, 1].map(size => widths.reduce((total, width) => total + width[size], 2 * gap));
+    }
+
+    vfunc_get_preferred_height(container, forWidth) {
+        const heights = container.get_children().map(child => child.get_preferred_height(forWidth));
+        return [0, 1].map(size => Math.max(0, ...heights.map(height => height[size])));
+    }
+
+    vfunc_allocate(container, allocation) {
+        const children = container.get_children();
+        if (children.length !== 3) return;
+        const width = allocation.x2 - allocation.x1;
+        const height = allocation.y2 - allocation.y1;
+        const gap = Math.min(width / 2, container.get_theme_node().get_length('spacing'));
+        const naturalWidths = children.map(child => child.get_preferred_width(height)[1]);
+        const total = naturalWidths.reduce((sum, value) => sum + value, 0);
+        const shrink = total > 0 ? Math.min(1, (width - 2 * gap) / total) : 1;
+        const [left, center, right] = naturalWidths.map(value => value * shrink);
+        const centerStart = Math.max(left + gap,
+            Math.min((width - center) / 2, width - right - gap - center));
+        const starts = [0, centerStart, width - right];
+        children.forEach((child, i) => {
+            const start = allocation.x1 + starts[i];
+            child.allocate(new Clutter.ActorBox({
+                x1: start, y1: allocation.y1,
+                x2: start + [left, center, right][i], y2: allocation.y2,
+            }));
+        });
+    }
+});
 
 // Keep GNOME's panel in its original chrome container. Docks and the overview
 // depend on that actor's allocation, even while its buttons appear in Forma.
 export class NativePanel {
     constructor() {
-        this.host = new St.BoxLayout({x_expand: true, visible: false,
+        this.host = new St.Widget({x_expand: true, visible: false,
+            layout_manager: new CenteredPanelHeader(),
             style_class: 'forma-native-panel'});
-        this.leftHost = new St.BoxLayout({style_class: 'forma-native-left'});
-        this.centerHost = new St.BoxLayout({x_expand: true, x_align: Clutter.ActorAlign.CENTER});
-        this.rightHost = new St.BoxLayout({style_class: 'forma-native-right'});
+        this.leftHost = new St.BoxLayout({style_class: 'forma-native-left', clip_to_allocation: true});
+        this.centerHost = new St.BoxLayout({clip_to_allocation: true});
+        this.rightHost = new St.BoxLayout({style_class: 'forma-native-right', clip_to_allocation: true});
         for (const box of [this.leftHost, this.centerHost, this.rightHost]) this.host.add_child(box);
         this.pillHost = new St.BoxLayout({style_class: 'forma-pill-controls',
             visible: false, height: 32, reactive: true});
