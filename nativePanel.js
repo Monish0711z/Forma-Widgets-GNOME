@@ -30,11 +30,12 @@ class CenteredPanelHeader extends Clutter.LayoutManager {
         const centerStart = Math.max(left + gap,
             Math.min((width - center) / 2, width - right - gap - center));
         const starts = [0, centerStart, width - right];
+        const widths = [left, center, right];
         children.forEach((child, i) => {
             const start = allocation.x1 + starts[i];
             child.allocate(new Clutter.ActorBox({
-                x1: start, y1: allocation.y1,
-                x2: start + [left, center, right][i], y2: allocation.y2,
+                x1: Math.round(start), y1: allocation.y1,
+                x2: Math.round(start + widths[i]), y2: allocation.y2,
             }));
         });
     }

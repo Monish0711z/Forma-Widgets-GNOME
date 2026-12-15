@@ -69,7 +69,10 @@ export class WidgetPanel {
                 });
                 gauge.x_expand = false; gauge.y_expand = false; gauge.x_align = Clutter.ActorAlign.CENTER; content.add_child(gauge);
             } else content.add_child(new St.Icon({icon_name: icon, icon_size: 17, x_align: Clutter.ActorAlign.CENTER}));
-            if (width >= 640) content.add_child(new St.Label({text: label, x_align: Clutter.ActorAlign.CENTER}));
+            if (width >= 640) {
+                content.add_child(new St.Label({text: label, style_class: 'forma-panel-nav-label',
+                    y_align: Clutter.ActorAlign.CENTER}));
+            }
             const tab = new St.Button({child: content, can_focus: true, x_expand: true,
                 style_class: 'forma-panel-nav', accessible_name: label,
                 style: `color: ${active ? style.accent : style.foreground}; border-bottom: 3px solid ${active ? style.accent : 'transparent'};`});
