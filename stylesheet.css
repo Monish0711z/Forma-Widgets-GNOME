@@ -85,6 +85,3 @@
 .forma-results { border-radius: 20px; padding: 7px; spacing: 2px; font-size: 13px; }
 .forma-result { padding: 9px 12px; border-radius: 13px; }
 .forma-result:hover { background-color: rgba(128,128,128,0.14); }
-
-.forma-quick-settings { padding: 0 9px; border-radius: 16px; }
-.forma-quick-settings:hover, .forma-quick-settings:focus { background-color: rgba(128,128,128,0.18); }

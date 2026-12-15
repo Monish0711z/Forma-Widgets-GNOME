@@ -8,7 +8,7 @@ Independent widgets, a shared dashboard, and a compact pill that follows your da
 Wallpaper-inspired colors, translucent surfaces, and native GNOME controls.
 
 ![GNOME Shell 51](https://img.shields.io/badge/GNOME_Shell-51-99c1f1)
-![Version 33](https://img.shields.io/badge/version-33-c4b5fd)
+![Version 34](https://img.shields.io/badge/version-34-c4b5fd)
 
 [Install](#install) · [Desktop widgets](#desktop-widgets) · [Widget panel](#widget-panel) · [Adaptive pill](#adaptive-pill) · [Monochrome icons](https://github.com/Monish0711z/Monochrome-Icon-Pack-GNOME)
 
@@ -48,7 +48,7 @@ Enable **Merge widgets into panel** in the tray menu or Forma Studio. The widget
 
 Hardware readings depend on the sensors and drivers exposed by your system. Unsupported metrics may be unavailable.
 
-The available GNOME top-bar controls integrate into the panel, with the duplicate clock hidden. GNOME’s top-bar actor stays in its original container so docks retain stable layout geometry. Controls return to the native bar for the Activities overview. With Dash to Dock active, Forma leaves native controls attached to GNOME’s bar, hides that bar on the desktop, and provides a Quick Settings shortcut in the pill and dashboard. While merged, the hidden native bar reserves no desktop space, so maximized applications can cover the desktop pill. Quick Settings keeps its native popup appearance. When a dock such as Dhruva already integrates the system controls, Forma leaves those controls in the dock. Dashboard and Performance share the same panel integration.
+The available GNOME top-bar controls integrate into the panel, with the duplicate clock hidden. GNOME’s top-bar actor stays in its original container so docks retain stable layout geometry. Controls return to the native bar for the Activities overview. With Dash to Dock active, Forma gives the native top bar back to GNOME while a maximized window is visible on the primary display. The merged controls return to Forma when the window is restored or minimized. Quick Settings keeps its native popup appearance. When a dock such as Dhruva already integrates the system controls, Forma leaves those controls in the dock. Dashboard and Performance share the same panel integration.
 
 ## Adaptive pill
 

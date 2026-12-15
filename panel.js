@@ -16,6 +16,7 @@ import {renderPerformance} from './performanceView.js';
 import {spotifyTrack} from './lyricsModel.js';
 import {readReminders,nextReminder,focusCountdown} from './pillModel.js';
 import {PillSearch} from './pillSearch.js';
+import {ExtensionState} from 'resource:///org/gnome/shell/misc/extensionUtils.js';
 import {NativePanel} from './nativePanel.js';
 
 export class WidgetPanel {
@@ -293,9 +294,11 @@ export class WidgetPanel {
         if (this._destroyed) return;
         if (!Main.layoutManager.primaryMonitor) return;
         const fullscreen = this._isFullscreen();
-        this.nativePanel.sync(this._visible && !Main.sessionMode.isLocked,
+        const useNativeBar = !fullscreen && this._needsNativeBar();
+        if (fullscreen || useNativeBar) this._hideForWindow();
+        this.nativePanel.sync(this._visible && !Main.sessionMode.isLocked && !useNativeBar,
             !this.owner._panelOpen && !fullscreen, fullscreen);
-        if(fullscreen)this._suppressFullscreen();
+        if (fullscreen || useNativeBar) return;
         const now = GLib.DateTime.new_now_local();
         const end = Number(this.owner._settings.get_int64('focus-end'));
         const seconds=Date.now()/1000;
@@ -413,11 +416,26 @@ export class WidgetPanel {
         const w=actor.meta_window;return w&&!w.minimized&&w.get_monitor()===Main.layoutManager.primaryIndex&&
             w.located_on_workspace(global.workspace_manager.get_active_workspace())&&w.is_fullscreen();});}
 
-    _canReveal(){return !this._destroyed&&this._visible&&!this._isFullscreen()&&!Main.overview.visible&&!Main.sessionMode.isLocked;}
+    _needsNativeBar() {
+        const dock = Main.extensionManager.lookup('dash-to-dock@micxgx.gmail.com');
+        if (dock?.state !== ExtensionState.ACTIVE) return false;
+        const workspace = global.workspace_manager.get_active_workspace();
+        const monitor = Main.layoutManager.primaryIndex;
+        // Keep the handoff stable while menus or smaller windows take focus.
+        return workspace.list_windows().some(window => window.get_monitor() === monitor &&
+            !window.minimized && window.showing_on_its_workspace() &&
+            window.maximized_horizontally && window.maximized_vertically && !window.is_fullscreen());
+    }
+
+    _canReveal() {
+        return !this._destroyed && this._visible && !Main.overview.visible &&
+            !Main.sessionMode.isLocked && !this._isFullscreen() && !this._needsNativeBar();
+    }
 
     _watchWindow(window) {
         if(!window||this._windowSignals.has(window))return;
-        const ids=['notify::fullscreen','notify::minimized','workspace-changed'].map(signal=>
+        const ids=['notify::fullscreen', 'notify::minimized', 'workspace-changed',
+            'notify::maximized-horizontally', 'notify::maximized-vertically'].map(signal=>
             window.connect(signal,()=>this.refreshPill()));
         ids.push(window.connect('unmanaged',()=>{
             for(const id of this._windowSignals.get(window)??[])window.disconnect(id);
@@ -426,7 +444,7 @@ export class WidgetPanel {
         this._windowSignals.set(window,ids);
     }
 
-    _suppressFullscreen() {
+    _hideForWindow() {
         this.search.dismiss();
         if (this.nativePanel.menuOpen) Main.panel.menuManager.activeMenu.close();
         this._cancelHide();this._pillHovered=false;this.owner._panelOpen=false;this.pillVisible=false;
@@ -511,7 +529,7 @@ export class WidgetPanel {
 
     setOpen(open, animate = true) {
         if (this._destroyed) return;
-        if(this._isFullscreen()){this._suppressFullscreen();return;}
+        if (this._isFullscreen() || this._needsNativeBar()) { this.refreshPill(); return; }
         if(open&&!this._canReveal())open=false;
         this._cancelHide();
         this.owner._panelOpen = open;
@@ -537,7 +555,6 @@ export class WidgetPanel {
         this._visible = visible;
         if (Main.overview.visible) this.nativePanel.restore(true);
         this.owner._performance.setActive(visible && this.owner._panelOpen && this.viewTab==='performance');
-        if(this._isFullscreen()){this._suppressFullscreen();return;}
         if (!visible) {this._cancelHide(); this.actor.hide(); this.backdrop.hide();}
         else if (this.owner._panelOpen) {this.actor.show(); this.backdrop.show();}
         this.refreshPill();
