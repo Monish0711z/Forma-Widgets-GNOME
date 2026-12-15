@@ -164,6 +164,28 @@ export class NativePanel {
         }
     }
 
+    fadeInAfterMaximize() {
+        const panel = Main.panel;
+        if (panel.opacity === 0 || panel.get_transition('opacity')) return;
+        const opacity = panel.opacity;
+        this.maximizeFadeOpacity = opacity;
+        panel.opacity = Math.round(opacity * 0.35);
+        panel.ease({
+            opacity,
+            duration: 180,
+            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            onStopped: () => { this.maximizeFadeOpacity = undefined; },
+        });
+    }
+
+    finishMaximizeFade() {
+        if (this.maximizeFadeOpacity === undefined) return;
+        const opacity = this.maximizeFadeOpacity;
+        this.maximizeFadeOpacity = undefined;
+        Main.panel.remove_transition('opacity');
+        Main.panel.opacity = opacity;
+    }
+
     get menuOpen() {
         return Boolean(this.saved && Main.panel.menuManager.activeMenu?.isOpen);
     }
@@ -182,6 +204,7 @@ export class NativePanel {
     }
 
     destroy() {
+        this.finishMaximizeFade();
         this.restore();
         this.leftHost.destroy();
         this.centerHost.destroy();

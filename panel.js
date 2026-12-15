@@ -295,9 +295,14 @@ export class WidgetPanel {
         if (!Main.layoutManager.primaryMonitor) return;
         const fullscreen = this._isFullscreen();
         const useNativeBar = !fullscreen && this._needsNativeBar();
+        const animateHandoff = useNativeBar && this.nativePanel.saved && this._visible &&
+            !Main.overview.visible && !Main.sessionMode.isLocked &&
+            this.owner._wallpaper.interface.get_boolean('enable-animations');
+        if (!useNativeBar || Main.sessionMode.isLocked) this.nativePanel.finishMaximizeFade();
         if (fullscreen || useNativeBar) this._hideForWindow();
         this.nativePanel.sync(this._visible && !Main.sessionMode.isLocked && !useNativeBar,
             !this.owner._panelOpen && !fullscreen, fullscreen);
+        if (animateHandoff) this.nativePanel.fadeInAfterMaximize();
         if (fullscreen || useNativeBar) return;
         const now = GLib.DateTime.new_now_local();
         const end = Number(this.owner._settings.get_int64('focus-end'));
