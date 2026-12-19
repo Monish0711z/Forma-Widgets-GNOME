@@ -14,9 +14,9 @@ GNOME Shell 51 · GPL-3.0-or-later
 
 ## See Forma in action
 
-[▶ Watch the panel and its four views](docs/videos/panel.mp4)
+[![Forma panel and its four views](docs/videos/panel.gif)](docs/videos/panel.mp4)
 
-[▶ Watch desktop widgets and pill search](docs/videos/widgets.mp4)
+[![Forma desktop widgets and pill search](docs/videos/widgets.gif)](docs/videos/widgets.mp4)
 
 ## Features
 
