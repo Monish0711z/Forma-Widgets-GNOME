@@ -50,7 +50,9 @@ Log out and back in after installation or updates. Open Forma Studio from the ap
 
 [Dhruva Dock](https://github.com/NarkAgni/dhruva), by NarkAgni and contributors, can hold the workspace indicator, app launchers and system controls while Forma keeps its pill above the desktop. Enable Dhruva's panel mode and Forma's **Merge widgets into panel** option.
 
-[Watch Forma with Dhruva Dock](docs/videos/dhruva.mp4)
+Watch Forma with Dhruva Dock
+
+https://github.com/user-attachments/assets/033ec8e8-16ff-407c-9bd8-11077d71b8bf
 
 ## Privacy
 
