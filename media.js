@@ -140,6 +140,9 @@ export class MediaService {
     }
 
     setVisible(visible) {
+        // The pill refreshes on window events as well as on each clock tick.
+        // Player changes and the existing position poll handle subsequent updates.
+        if (visible === this.visible) return;
         this.visible = visible;
         if (visible) {const r = this.active; if (r) {this._position(r); this._art(r);}}
     }

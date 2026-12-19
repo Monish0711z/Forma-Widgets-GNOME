@@ -106,6 +106,14 @@ export default class FormaExtension extends Extension {
         this._media = new MediaService(() => this._mediaChanged());
         this._build();
         this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
+            // A session can outlive the tile that started it (for example when music starts).
+            const deadline = Number(this._settings.get_int64('focus-end'));
+            if (deadline && deadline <= Date.now() / 1000) {
+                this._settings.set_int('focus-left', 0);
+                this._settings.set_int64('focus-end', 0);
+                if (Date.now() / 1000 - deadline < 60)
+                    Main.notify('Focus complete', 'Time for a break.');
+            }
             const primary = Main.layoutManager.primaryMonitor;
             if (!primary) return GLib.SOURCE_CONTINUE;
             if (primary !== this._builtMonitor || this._layer.width !== global.screen_width ||
@@ -268,7 +276,7 @@ export default class FormaExtension extends Extension {
             const inPanel = this._settings.get_boolean('panel-mode') && c.inPanel;
             if (inPanel) {
                 // Tiles reveal the shared, blurred panel backdrop; type stays opaque.
-                Object.assign(c, {shape: 'rounded', radius: 20, blur: 0, shadow: false, padding: 16, opacity: panelStyle.tileOpacity});
+                Object.assign(c, {shape: 'rounded', radius: 20, blur: 0, shadow: false, border: true, padding: 16, opacity: panelStyle.tileOpacity});
                 Object.assign(c, {background: panelStyle.background, foreground: panelStyle.foreground, accent: panelStyle.accent});
                 const bounds = this._panelLayout.dashboard[id];
                 if (this._panelTab === 'dashboard' && bounds && !resizing) {
@@ -305,7 +313,7 @@ export default class FormaExtension extends Extension {
             }
             const surface = c.shape === 'flower' ? flowerSurface(c) : new St.Widget({x_expand: true, y_expand: true,
                 style: `border-radius: ${corners}; background-color: ${rgba(c.background, c.opacity)};
-                    border: ${c.border ? '1px solid ' + rgba(c.foreground, 20) : '0px solid transparent'};
+                    border: ${c.border ? '1px solid ' + rgba(c.foreground, inPanel ? 7 : 20) : '0px solid transparent'};
                     ${c.shadow ? 'box-shadow: 0px 6px 20px 0px rgba(0,0,0,0.12);' : ''}`});
             face.add_child(surface);
             const spacing = id === 'clock' ? 0 : id === 'weather' ? 5 : 8;

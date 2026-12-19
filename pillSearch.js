@@ -7,6 +7,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {rgba} from './model.js';
+import {quickActions} from './quickActions.js';
 import {readText} from './fileIO.js';
 
 const FILES_APP = 'org.gnome.Nautilus';
@@ -55,14 +56,16 @@ async function places(cancellable) {
 }
 
 export class PillSearch {
-    constructor(entry, layer, palette, canOpen, includeFiles = false) {
+    constructor(entry, layer, palette, canOpen, owner, compact) {
+        this.owner = owner;
+        this.compact = compact;
         this.entry = entry;
         this.palette = palette;
         this.canOpen = canOpen;
         this.popup = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, visible: false,
             reactive: true, style_class: 'forma-results'});
         if (palette) this.setPalette(palette);
-        this.fileSettings = includeFiles ? new Gio.Settings({schema_id: 'org.gnome.desktop.search-providers'}) : null;
+        this.fileSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.search-providers'});
         this.files = [];
         layer.add_child(this.popup);
         const input = entry.clutter_text;
@@ -155,14 +158,21 @@ export class PillSearch {
     }
 
     update() {
-        const query = this.entry.get_text().trim().toLocaleLowerCase();
+        const input = this.entry.get_text().trim();
+        const query = input.toLocaleLowerCase();
         this.popup.destroy_all_children();
         this.popup.hide();
-        if (!query || !this.canOpen()) {
+        if (this.dismissing || !this.canOpen()) {
             this._cancelFiles();
             return;
         }
-        if (this.fileSettings) this._searchFiles(query);
+        const commands = quickActions(this.owner, input, this.compact);
+        if (!query || /^remind(?:\s|$)/i.test(input)) {
+            this._cancelFiles();
+            this._render(commands);
+            return;
+        }
+        this._searchFiles(query);
         const matches = [...this.places, ...this.apps].map(item => {
             const name = item.name.toLocaleLowerCase();
             const extra = (item.keywords ?? item.detail).toLocaleLowerCase();
@@ -170,9 +180,16 @@ export class PillSearch {
                 name.includes(query) ? 2 : extra.includes(query) ? 3 : 4;
             return {item, rank};
         }).filter(hit => hit.rank < 4).sort((a, b) => a.rank - b.rank || a.item.name.localeCompare(b.item.name));
-        this.items = matches.slice(0, 5).map(hit => hit.item);
+        const exact = ['focus', 'music', 'performance', 'plan', 'spaces', 'forma'].includes(query);
+        const results = matches.slice(0, 5).map(hit => hit.item);
+        this.items = exact ? [...commands, ...results] : [...results, ...commands];
         this.items.push(...this.files);
         this.items.push({name: 'Search in GNOME', icon: Gio.ThemedIcon.new('system-search-symbolic')});
+        this._render(this.items);
+    }
+
+    _render(items) {
+        this.items = items;
         this.rows = this.items.map((item, index) => {
             const row = new St.BoxLayout({style: 'spacing: 10px;', width: Math.max(1, this.popup.width - 44)});
             row.add_child(new St.Icon({gicon: item.icon ?? Gio.ThemedIcon.new('application-x-executable-symbolic'), icon_size: 20}));
@@ -180,7 +197,7 @@ export class PillSearch {
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             row.add_child(label);
             if (item.detail)
-                row.add_child(new St.Label({text: item.app ? 'App' : item.file ? 'File' : 'Place',
+                row.add_child(new St.Label({text: 'run' in item ? item.detail : item.app ? 'App' : item.file ? 'File' : 'Place',
                     opacity: 165, y_align: Clutter.ActorAlign.CENTER}));
             const button = new St.Button({child: row, style_class: 'forma-result', x_expand: true, track_hover: true,
                 x_align: Clutter.ActorAlign.FILL});
@@ -204,10 +221,19 @@ export class PillSearch {
         if (!this.popup.visible || !this.canOpen()) return;
         const item = this.items[index];
         const query = this.entry.get_text().trim();
+        if (item.template) {
+            this.entry.grab_key_focus();
+            this.entry.set_text(item.template);
+            this.entry.clutter_text.set_cursor_position(-1);
+            return;
+        }
+        if ('run' in item && !item.run) return;
         this.dismiss();
         global.stage.set_key_focus(null);
         try {
-            if (item.app) {
+            if (item.run) {
+                item.run();
+            } else if (item.app) {
                 item.app.launch([], global.create_app_launch_context(0, -1));
             } else if (item.file) {
                 callFiles('ActivateResult', new GLib.Variant('(sasu)',
@@ -231,7 +257,10 @@ export class PillSearch {
     dismiss() {
         this._cancelFiles();
         this.popup.hide();
+        this.placesCancel?.cancel();
+        this.dismissing = true;
         if (this.entry.get_text()) this.entry.set_text('');
+        this.dismissing = false;
     }
 
     destroy() {
@@ -246,6 +275,7 @@ export class PillSearch {
         this.focusId = null;
         this.popup.destroy();
         this.popup = null;
+        this.owner = null;
         this.entry = null;
         this.apps = [];
         this.places = [];

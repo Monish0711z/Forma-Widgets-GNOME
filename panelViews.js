@@ -3,8 +3,10 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import {weatherArt, robotArt, drawing, ink} from './art.js';
+import {landscape} from './landscape.js';
 import {condition} from './weather.js';
-import {column, row, text, button} from './views.js';
+import {readReminders} from './pillModel.js';
+import {column, row, text, button, renderFocus} from './views.js';
 import {rgba} from './model.js';
 
 // Compact dashboard faces are presentation-only; saved desktop sizes are kept.
@@ -12,37 +14,75 @@ export function renderDashboard(id, box, c, ctx) {
     if (id === 'weather') {
         const cache = ctx.weather.data, current = cache?.data.current;
         const desc = current ? condition(current.weather_code, Boolean(current.is_day)) : {kind: 'cloud', text: 'Connecting…'};
-        const header = row();
-        header.add_child(text(cache?.city ?? ctx.settings.get_string('weather-city'), 'forma-kicker'));
-        header.add_child(new St.Widget({x_expand: true}));
-        header.add_child(button('↻', c, () => ctx.weather.refresh())); box.add_child(header);
-        const line = row(14);
-        const art = weatherArt(desc.kind, c.accent, 62); art.x_expand = false; art.y_expand = false;
-        line.add_child(art);
-        const values = column(2);
-        values.add_child(text(current ? `${Math.round(current.temperature_2m)}°` : '—°', 'forma-dashboard-temperature'));
-        values.add_child(text(ctx.weather.status === 'stale' ? 'Offline · saved weather' : desc.text, 'forma-small'));
-        line.add_child(values); box.add_child(line); return true;
+        const wide = c.width >= 540;
+        if (current) {
+            const scene = landscape(c, current, desc.kind);
+            box.get_parent().insert_child_below(scene, box);
+        }
+        const line = row(4);
+        line.y_expand = true;
+        line.y_align = Clutter.ActorAlign.CENTER;
+        const values = column(3);
+        values.x_expand = false;
+        const city = text(cache?.city ?? ctx.settings.get_string('weather-city'), 'forma-kicker');
+        city.width = wide ? 150 : 128;
+        values.add_child(city);
+        const reading = row(6);
+        const art = weatherArt(desc.kind, c.accent, 39);
+        art.x_expand = art.y_expand = false;
+        art.y_align = Clutter.ActorAlign.CENTER;
+        reading.add_child(art);
+        reading.add_child(text(current ? `${Math.round(current.temperature_2m)}°` : '—°', 'forma-dashboard-temperature'));
+        values.add_child(reading);
+        const status = ctx.weather.status;
+        values.add_child(text(status === 'stale' ? 'Saved weather' : status === 'offline' ? 'Retry weather' : desc.text, 'forma-small'));
+        const refresh = new St.Button({child: values, can_focus: true, accessible_name: 'Refresh weather',
+            style_class: 'forma-weather-refresh'});
+        refresh.connect('clicked', () => ctx.weather.refresh());
+        line.add_child(refresh);
+        line.add_child(new St.Widget({x_expand: true}));
+        if (wide && cache?.data.daily)
+            addForecast(line, cache.data.daily, c, false);
+        box.add_child(line);
+        return true;
     }
     if (id === 'clock') {
-        const hour = text('', 'forma-dashboard-hour'), dots = drawing(28, 6, (cr, width, height) => {
-            ink(cr, c.accent);
-            for (const offset of [-8, 0, 8]) {
-                cr.arc(width / 2 + offset, height / 2, 2, 0, Math.PI * 2);
+        // Keep the large time legible even with the narrow four-tile arrangement.
+        const size = Math.min(68, Math.floor((c.width - 32) * 0.68), Math.floor(c.height * 0.22));
+        const hour = text(''), minute = text(''), day = text('', 'forma-kicker');
+        hour.style = minute.style = `font-size: ${size}px; font-weight: 600; letter-spacing: -2px;`;
+        box.style += ` background-color: ${c.accent}; color: ${c.background}; border-radius: 20px;`;
+        let elapsed = -1;
+        const ticks = drawing(Math.min(c.width - 40, 94), 18, (cr, w, h) => {
+            const gap = w / 15;
+            for (let i = 0; i < 15; i++) {
+                const height = i % 5 ? 6 : 14;
+                ink(cr, c.background, i * 4 <= elapsed ? 1 : 0.28);
+                cr.rectangle((i + 0.5) * gap - 1, (h - height) / 2, 2, height);
                 cr.fill();
             }
         });
-        const minute = text('', 'forma-dashboard-hour'), day = text('', 'forma-small');
-        const spacer = () => new St.Widget({y_expand: true});
-        dots.x_expand = false;
-        dots.y_expand = false;
-        box.add_child(spacer());
-        for (const label of [hour, dots, minute, day]) {label.x_align = Clutter.ActorAlign.CENTER; box.add_child(label);}
-        box.add_child(spacer());
-
-        const update = () => {const now = GLib.DateTime.new_now_local(); hour.text = now.format(ctx.settings.get_boolean('use-24h') ? '%H' : '%I');
-            minute.text = now.format('%M'); day.text = now.format('%a, %e');};
-        update(); ctx.updates.push(update); return true;
+        ticks.accessible_name = 'Minutes past the hour';
+        box.add_child(new St.Widget({y_expand: true}));
+        for (const child of [hour, ticks, minute, day]) {
+            child.x_expand = child.y_expand = false;
+            child.x_align = Clutter.ActorAlign.CENTER;
+            box.add_child(child);
+        }
+        box.add_child(new St.Widget({y_expand: true}));
+        const update = () => {
+            const now = GLib.DateTime.new_now_local();
+            hour.text = now.format(ctx.settings.get_boolean('use-24h') ? '%H' : '%I');
+            minute.text = now.format('%M');
+            day.text = now.format('%a, %e');
+            if (elapsed !== now.get_minute()) {
+                elapsed = now.get_minute();
+                ticks.queue_repaint();
+            }
+        };
+        update();
+        ctx.updates.push(update);
+        return true;
     }
     if (id === 'avatar') {
         const line = row(12);
@@ -82,4 +122,79 @@ export function renderDashboard(id, box, c, ctx) {
         update();ctx.updates.push(update);return true;
     }
     return false;
+}
+
+function addForecast(parent, daily, c, vertical) {
+    for (const [i, day] of (daily.time ?? []).slice(0, 3).entries()) {
+        const high = daily.temperature_2m_max?.[i], low = daily.temperature_2m_min?.[i];
+        const code = daily.weather_code?.[i];
+        const date = GLib.DateTime.new_from_iso8601(day + 'T12:00:00Z', null);
+        if (!date || ![high, low, code].every(Number.isFinite)) continue;
+        const forecast = vertical ? row() : column(2);
+        forecast.x_expand = vertical;
+        forecast.style = `spacing: ${vertical ? 8 : 5}px; padding: ${vertical ? 7 : 9}px 10px;
+            border-radius: 15px; background-color: ${rgba(c.accent, 9)};`;
+        const icon = weatherArt(condition(code).kind, c.accent, 24);
+        icon.x_expand = icon.y_expand = false;
+        icon.accessible_name = condition(code).text;
+        const label = text(i ? date.format('%a') : 'Today', 'forma-small');
+        label.x_expand = vertical;
+        const range = text(Math.round(high) + '°  ' + Math.round(low) + '°', 'forma-small');
+        for (const child of vertical ? [icon, label, range] : [label, icon, range]) {
+            if (!vertical) child.x_align = Clutter.ActorAlign.CENTER;
+            forecast.add_child(child);
+        }
+        parent.add_child(forecast);
+    }
+}
+
+// The same slot becomes a player as soon as MPRIS has a track.
+export function renderAgenda(box, c, owner, updates) {
+    const settings = owner._settings;
+    const hasFocus = owner._cards.some(card => card._formaId === 'focus' && card._formaContext.inPanel);
+    const daily = owner._weather.data?.data.daily;
+    const narrowWeather = owner._panelLayout.dashboard.weather?.width < 540;
+    const forecast = hasFocus && narrowWeather && daily?.time?.length;
+    if (!hasFocus) {
+        renderFocus(box, c, {settings, updates}, true);
+    } else if (forecast) {
+        box.add_child(text('Forecast', 'forma-kicker'));
+        addForecast(box, daily, c, true);
+    }
+
+    const header = row();
+    header.add_child(text('Reminders', 'forma-kicker'));
+    header.add_child(new St.Widget({x_expand: true}));
+    const edit = button('+', c, () => owner.openPreferences());
+    edit.accessible_name = 'Manage reminders in Forma Studio';
+    header.add_child(edit);
+    box.add_child(header);
+    const list = column(8);
+    box.add_child(list);
+    let previous;
+    const update = () => {
+        const now = Date.now() / 1000;
+        const reminders = readReminders(settings.get_string('reminders'))
+            .filter(item => item.due >= now - 900).slice(0, hasFocus && !forecast ? 5 : 2);
+        const use24h = settings.get_boolean('use-24h');
+        const key = JSON.stringify([reminders, use24h]);
+        if (key === previous) return;
+        previous = key;
+        list.destroy_all_children();
+        if (!reminders.length)
+            list.add_child(text('No upcoming reminders', 'forma-small'));
+        for (const item of reminders) {
+            const date = GLib.DateTime.new_from_unix_local(item.due);
+            const when = text(date.format(use24h ? '%e %b  ·  %H:%M' : '%e %b  ·  %I:%M %p'), 'forma-small');
+            when.style = 'color: ' + c.accent + ';';
+            const entry = column(2);
+            entry.add_child(when);
+            const title = text(item.title, 'forma-kicker');
+            title.width = c.width - 2 * c.padding - 4;
+            entry.add_child(title);
+            list.add_child(entry);
+        }
+    };
+    update();
+    updates.push(update);
 }

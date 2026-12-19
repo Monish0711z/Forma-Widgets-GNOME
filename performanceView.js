@@ -36,7 +36,7 @@ export function renderPerformance(parent,owner,palette,width) {
         {title:'Memory',get:()=>{const m=service.state.memory;return{percent:m?.percent,detail:m?`${formatBytes(m.used)} / ${formatBytes(m.total)}`:'Measuring…',sub:m?`Swap ${formatBytes(m.swapUsed)} / ${formatBytes(m.swap)}`:'Physical memory'};}}];
     for(const gpu of service.gpus)specs.push({title:gpu.vendor==='0x10de'?'NVIDIA GPU':gpu.name,get:()=>({percent:gpu.usage,
         detail:gpu.temperature!==null?`${gpu.temperature.toFixed(1)}°C${Number.isFinite(gpu.power)?` · ${gpu.power.toFixed(0)} W`:''}`:gpu.status,
-        sub:gpu.memoryUsed!==null&&gpu.memoryTotal?`VRAM ${formatBytes(gpu.memoryUsed)} / ${formatBytes(gpu.memoryTotal)}`:gpu.status})});
+        sub:gpu.memoryUsed!==null&&gpu.memoryTotal?`VRAM ${formatBytes(gpu.memoryUsed)} / ${formatBytes(gpu.memoryTotal)}`:gpu.temperature!==null?gpu.status:''})});
     const columns=Math.min(4,specs.length),w=(868-12*(columns-1))/columns;
     specs.forEach((spec,i)=>{const box=card(i%columns*(w+12),Math.floor(i/columns)*266,w,254);gauge(box,spec.title,spec.get);});
     const y=Math.ceil(specs.length/columns)*266, bottomWidth=(868-24)/3;
@@ -51,18 +51,32 @@ export function renderPerformance(parent,owner,palette,width) {
     const network=card(bottomWidth+12,y,bottomWidth,190);network.add_child(label('Network',14));const rates=label('Measuring…');network.add_child(rates);
     const plot=drawing(bottomWidth-32,80,(cr,w,h)=>{const data=service.history;if(data.length<2)return;const max=Math.max(1024,...data);
         ink(cr,palette.accent,0.15);cr.setLineWidth(1);cr.moveTo(0,h-1);cr.lineTo(w,h-1);cr.stroke();
-        ink(cr,palette.accent);cr.setLineWidth(2);data.forEach((v,i)=>{const x=i/(data.length-1)*w,y=h-4-v/max*(h-8);if(i)cr.lineTo(x,y);else cr.moveTo(x,y);});cr.stroke();});
+        ink(cr,palette.accent);cr.setLineWidth(2);data.forEach((v,i)=>{const x=i/(data.length-1)*w,y=h-4-v/max*(h-8);if(i)cr.lineTo(x,y);else cr.moveTo(x,y);});cr.strokePreserve();
+        cr.lineTo(w,h); cr.lineTo(0,h); cr.closePath();
+        ink(cr,palette.accent,0.12); cr.fill();});
     network.add_child(plot);network.add_child(label('Live traffic · last 60 seconds',10));updates.push(()=>{const net=service.state.network;rates.text=net?.rx!==null&&net?.rx!==undefined?`↓ ${formatBytes(net.rx)}/s   ↑ ${formatBytes(net.tx)}/s`:'Measuring…';plot.queue_repaint();});
-    const storage=card((bottomWidth+12)*2,y,bottomWidth,190);storage.add_child(label('Storage',14));const diskValue=label('Measuring…',28);storage.add_child(diskValue);const diskDetail=label('');storage.add_child(diskDetail);const uptime=label('');storage.add_child(uptime);
-    updates.push(()=>{const disk=service.state.disk;diskValue.text=disk?.percent!==null&&disk?.percent!==undefined?`${disk.percent.toFixed(0)}% used`:'Unavailable';diskDetail.text=disk?`${formatBytes(disk.total-disk.used)} available`:'Filesystem data not exposed';
+    const storage=card((bottomWidth+12)*2,y,bottomWidth,190);storage.add_child(label('Storage',14));const diskValue=label('Measuring…',28);storage.add_child(diskValue);const space = drawing(bottomWidth - 40, 14, (cr, width, height) => {
+        const used = service.state.disk?.percent;
+        if (!Number.isFinite(used)) return;
+        const count = 36, step = width / count;
+        for (let i = 0; i < count; i++) {
+            ink(cr, palette.accent, i < Math.round(count * used / 100) ? 0.95 : 0.18);
+            cr.rectangle(i * step, 1, step - 2, height - 2);
+            cr.fill();
+        }
+    });
+    space.y_expand = false;
+    storage.add_child(space);
+    const diskDetail=label('');storage.add_child(diskDetail);const uptime=label('');storage.add_child(uptime);
+    updates.push(()=>{space.queue_repaint();const disk=service.state.disk;diskValue.text=disk?.percent!==null&&disk?.percent!==undefined?`${disk.percent.toFixed(0)}% used`:'Unavailable';diskDetail.text=disk?`${formatBytes(disk.total-disk.used)} available`:'Filesystem data not exposed';
         const seconds=service.state.uptime??0;uptime.text=`Up ${Math.floor(seconds/3600)}h ${Math.floor(seconds/60)%60}m`;});
     const frame=()=>{const now=GLib.get_monotonic_time()/1000;let running=false;
         for(const g of gauges){const d=g.display;if(d.target===null)continue;
             const t=owner._wallpaper.interface.get_boolean('enable-animations')?Math.min(1,(now-d.start)/420):1;
             d.value=d.from+(d.target-d.from)*(1-(1-t)**3);g.value.text=`${Math.round(d.value)}%`;g.circle.queue_repaint();if(t<1)running=true;}
         return running;};
-    const update=()=>{if(dead)return;for(const fn of updates)fn();if(frame()&&!animation)animation=GLib.timeout_add(GLib.PRIORITY_DEFAULT,16,()=>{
-            if(dead||!frame()){animation=null;return GLib.SOURCE_REMOVE;}return GLib.SOURCE_CONTINUE;});};
+    const update=()=>{if(dead || !service.active)return;for(const fn of updates)fn();if(frame()&&!animation)animation=GLib.timeout_add(GLib.PRIORITY_DEFAULT,16,()=>{
+            if(dead||!service.active||!frame()){animation=null;return GLib.SOURCE_REMOVE;}return GLib.SOURCE_CONTINUE;});};
     canvas.connect('destroy',()=>{dead=true;if(animation)GLib.source_remove(animation);animation=null;});
     update();return {canvas,update};
 }

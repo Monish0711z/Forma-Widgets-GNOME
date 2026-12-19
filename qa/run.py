@@ -105,6 +105,31 @@ def screenshot(name):
                     "const result=await new Shell.Screenshot().screenshot(false,stream); stream.close(null); return result; })()")
 
 try:
+    if '--corners' in sys.argv:
+        time.sleep(9)
+        evaluate("Main.overview.hide();Main.messageTray.hide();global.forma=Main.extensionManager.lookup('forma-widgets@forma.desktop').stateObj;global.forma._wallpaper.background.set_string('primary-color','#28538a');global.forma._wallpaper.background.set_string('color-shading-type','solid');global.forma._settings.set_boolean('panel-mode',true);true")
+        time.sleep(1)
+        evaluate("global.forma._panel.setOpen(true,false);global.forma._panel._cancelHide();true")
+        time.sleep(0.2)
+        screenshot('corners.png')
+        evaluate("global.forma._panel.backdrop.hide();true")
+        time.sleep(0.15)
+        screenshot('corners-no-blur.png')
+        from PIL import Image
+        blurred = Image.open(project/'qa/corners.png').convert('RGB')
+        plain = Image.open(project/'qa/corners-no-blur.png').convert('RGB')
+        x, y = 268, 10
+        bottom = max(j for j in range(plain.height) if plain.getpixel((720,j)) != plain.getpixel((0,0)))
+        assert bottom > 500 and plain.getpixel((x+3,100)) != blurred.getpixel((x+3,100))
+        for left, dx in [(x,1),(x+903,-1)]:
+            for top, dy in [(y,1),(bottom,-1)]:
+                for i in range(28):
+                    for j in range(28):
+                        pos = left+i*dx, top+j*dy
+                        if plain.getpixel(pos) == plain.getpixel((0,0)):
+                            assert blurred.getpixel(pos) == plain.getpixel(pos), pos
+        print('FOUR_BLUR_CORNERS_OK', flush=True)
+        raise SystemExit(0)
     if '--city-search' in sys.argv:
         time.sleep(10)
         city_test = subprocess.Popen(['gjs', '-m', str(project / 'qa/city-search.js')],
@@ -119,10 +144,37 @@ try:
         evaluate("Main.overview.hide();global.forma=Main.extensionManager.lookup('forma-widgets@forma.desktop').stateObj;global.forma._settings.set_boolean('panel-mode',true);true")
         time.sleep(1)
         evaluate("(async()=>{global.C=(await import('gi://Clutter')).default;global.pointer=global.stage.get_context().get_backend().get_default_seat().create_virtual_device(global.C.InputDeviceType.POINTER_DEVICE);global.pointer.notify_absolute_motion(GLib.get_monotonic_time(),720,190);Main.messageTray.hide();return true;})()")
+        # Simulate the shell's native state without capturing a display.
+        evaluate("global.rec=Main.panel.statusArea.screenRecording;global.share=Main.panel.statusArea.screenSharing;global.forma._panel.setOpen(false,false);global.originalOrder=Main.panel._rightBox.get_children();Main.screenshotUI._setScreencastInProgress(true);true")
+        time.sleep(1.4)
+        evaluate("global.rec.mapped && global.forma._panel.pillControls.contains(global.rec) && global.rec._label.text!=='0:00'")
+        screenshot('dhruva-recording.png')
+        evaluate("global.share.show();true")
+        time.sleep(0.4)
+        evaluate("global.share.mapped && global.forma._panel.pillControls.contains(global.share)")
+        screenshot('dhruva-sharing.png')
+        evaluate("global.forma._panel.setOpen(true,false);true")
+        time.sleep(0.3)
+        evaluate("global.forma._panel.actor.contains(global.share) && global.rec.mapped")
+        screenshot('dhruva-capture-panel.png')
+        evaluate("global.share.hide();global.forma._panel.setOpen(false,false);true")
+        time.sleep(0.4)
+        evaluate("global.stopped=false;Main.screenshotUI.stopScreencast=()=>{global.stopped=true;Main.screenshotUI._setScreencastInProgress(false);};const [x,y]=global.rec.get_transformed_position();const [w,h]=global.rec.get_transformed_size();global.pointer.notify_absolute_motion(GLib.get_monotonic_time(),x+w/2,y+h/2);true")
+        time.sleep(0.15)
+        evaluate("global.pointer.notify_button(GLib.get_monotonic_time(),1,global.C.ButtonState.PRESSED);global.pointer.notify_button(GLib.get_monotonic_time(),1,global.C.ButtonState.RELEASED);true")
+        time.sleep(0.3)
+        evaluate("delete Main.screenshotUI.stopScreencast;global.stopped && !global.rec.visible")
+        time.sleep(0.4)
+        evaluate("global.originalOrder.every((child,i)=>Main.panel._rightBox.get_child_at_index(i)===child) && !global.forma._panel.pillControls.visible")
+        print('DHRUVA_NATIVE_CAPTURE_TIMER_AND_RESTORE_OK',flush=True)
+        evaluate("Main.screenshotUI._setScreencastInProgress(true);true")
         for mode in ['true', 'false', 'true', 'false']:
             hybrid(mode)
             time.sleep(1.5)
-            evaluate("global.forma._panel.setOpen(false,false);global.forma._panel.tab.emit('clicked',1);true")
+            evaluate("global.forma._panel.setOpen(false,false);true")
+            time.sleep(0.4)
+            evaluate(f"global.rec.mapped && global.forma._panel.pillControls.contains(global.rec) && global.forma._nativePanel.activityHost.contains(global.rec)==={mode}")
+            evaluate("global.forma._panel.tab.emit('clicked',1);true")
             for tab in ['performance', 'dashboard']:
                 evaluate(f"global.forma._panel.tabs.{tab}.emit('clicked',1);true")
                 time.sleep(0.4)
@@ -130,6 +182,7 @@ try:
                 evaluate(f"global.forma._panelOpen && global.forma._panel.viewTab==='{tab}' && (Main.panel.get_parent()===Main.layoutManager.panelBox && (global.forma._panel.nativePanel.saved || Main.layoutManager.panelBox.opacity===0))")
                 evaluate(f"global.forma._panel.nativePanel.host.visible!=={mode}")
                 screenshot(f'dhruva-{mode}-{tab}.png')
+        evaluate("Main.screenshotUI._setScreencastInProgress(false);true")
         print('DHRUVA_PANEL_HANDOFF_OK',flush=True)
         raise SystemExit(0)
     if '--header-check' in sys.argv:
@@ -298,7 +351,7 @@ try:
     panel_mock = subprocess.Popen(['python3',str(project/'qa/mock-media.py')],stdout=log,stderr=log)
     time.sleep(0.4)
     screenshot('panel-dashboard-media.png')
-    evaluate("Object.keys(global.forma._panel.tabs).join(',')==='dashboard,performance' && global.forma._panel.mediaActor._formaMediaState?.title==='Late Night Signals'")
+    evaluate("Object.keys(global.forma._panel.tabs).join(',')==='dashboard,plan,spaces,performance' && global.forma._panel.mediaActor._formaMediaState?.title==='Late Night Signals'")
     evaluate("global.forma._panel.tabs.performance.emit('clicked',1);true")
     evaluate("global.beforePerf=global.forma._settings.get_string('widgets');global.noSystem=JSON.parse(global.beforePerf);global.noSystem.system={...global.noSystem.system,enabled:false};global.forma._settings.set_string('widgets',JSON.stringify(global.noSystem));true")
     time.sleep(4.4)
@@ -461,11 +514,11 @@ try:
     screenshot('panel-round-baseline.png')
     evaluate("global.forma._settings.set_boolean('visible',true);global.forma._panel.setOpen(true,false);true")
     time.sleep(0.3)
-    evaluate("global.forma._panel.actor.visible && global.forma._panel.actor.width===904 && global.forma._panel.actor.height===560")
+    evaluate("global.forma._panel.actor.visible && global.forma._panel.actor.width===904 && global.forma._panel.actor.height===538")
     screenshot('panel-round-glass.png')
     baseline=Image.open(project/'qa/panel-round-baseline.png').convert('RGB')
     actual=Image.open(project/'qa/panel-round-glass.png').convert('RGB')
-    points=[(x+dx,y+dy) for x,y in [(268,42),(1168,42),(268,598),(1168,598)] for dx in range(4) for dy in range(4)]
+    points=[(x+dx,y+dy) for x,y in [(268,10),(1168,10),(268,544),(1168,544)] for dx in range(4) for dy in range(4)]
     corner_diff=max(abs(a-b) for point in points for a,b in zip(baseline.getpixel(point),actual.getpixel(point)))
     assert corner_diff<=3, f'Panel paint escaped rounded corners: {corner_diff}'
     print('ROUNDED_PANEL_CORNERS_OK',corner_diff,flush=True)

@@ -137,8 +137,8 @@ export function panelWorkArea(work, monitor, nativePanelHeight = 0) {
 export function panelGeometry(work) {
     const width = Math.min(904, work.width - 32);
     const contentWidth = width - 36;
-    const height = Math.min(work.height - 32, 104 + 456 * contentWidth / 868);
-    return {width, contentWidth, height, contentHeight: Math.max(120, height - 104),
+    const height = Math.min(work.height - 32, 82 + Math.ceil(456 * contentWidth / 868));
+    return {width, contentWidth, height, contentHeight: Math.max(120, height - 82),
         x: work.x + (work.width - width) / 2, y: work.y + 10};
 }
 

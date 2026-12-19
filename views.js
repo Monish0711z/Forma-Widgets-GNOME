@@ -3,10 +3,10 @@ import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {analogFace, focusRing, weatherArt, robotArt} from './art.js';
 import {condition} from './weather.js';
 import {rgba, updateConfig} from './model.js';
+import {toggleFocus, readReminders} from './pillModel.js';
 import {renderMedia} from './mediaView.js';
 
 export const text = (value, cls = '') => new St.Label({text: String(value), style_class: cls,
@@ -28,7 +28,7 @@ function heading(box, title, c, right = null) {
     box.add_child(line);
 }
 
-export function renderCalendar(box, c, month, changeMonth) {
+export function renderCalendar(box, c, month, changeMonth, settings = null) {
     const now = new Date();
     const date = new Date(now.getFullYear(), now.getMonth() + month, 1);
     const header = row();
@@ -42,12 +42,17 @@ export function renderCalendar(box, c, month, changeMonth) {
     const today = button('Today', c, () => changeMonth(0));
     sub.add_child(today); box.add_child(sub);
     const grid = new St.Widget({layout_manager: new Clutter.GridLayout(), x_expand: true});
+    const marked = new Set();
     const cw = (c.width - c.padding * 2) / 7;
     const cell = (value, x, y, today = false, dim = false) => {
         const l = text(value, 'forma-day');
         const bin = new St.Bin({width: cw, height: 27, child: l,
             x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
         l.x_align = l.y_align = Clutter.ActorAlign.CENTER;
+        if (settings && y > 0 && !dim) {
+            const date = new Date(now.getFullYear(), now.getMonth() + month, value);
+            marked.add({bin, date: date.toDateString(), today, value});
+        }
         if (today) bin.style = `border-radius: 14px; color: ${c.background}; background-color: ${c.accent};`;
         if (dim) l.opacity = 95;
         grid.layout_manager.attach(bin, x, y, 1, 1);
@@ -59,6 +64,22 @@ export function renderCalendar(box, c, month, changeMonth) {
         cell(d.getDate(), i % 7, 1 + Math.floor(i / 7), d.toDateString() === now.toDateString(), d.getMonth() !== date.getMonth());
     }
     box.add_child(grid);
+    if (settings) {
+        const markDays = () => {
+            const days = new Set(readReminders(settings.get_string('reminders'))
+                .map(item => new Date(item.due * 1000).toDateString()));
+            for (const {bin, date, today, value} of marked) {
+                const mark = days.has(date);
+                const label = bin.get_child();
+                label.text = mark ? value + ' •' : String(value);
+                bin.style = `border-radius: 14px; color: ${today ? c.background : c.foreground};
+                    background-color: ${today ? c.accent : mark ? rgba(c.accent, 18) : 'transparent'};`;
+                bin.accessible_name = mark ? date + ', reminder' : date;
+            }
+        };
+        markDays();
+        settings.connectObject('changed::reminders', markDays, grid);
+    }
 }
 
 export function render(id, box, c, ctx) {
@@ -153,53 +174,13 @@ export function render(id, box, c, ctx) {
         renderCalendar(box, c, ctx.month, month => {
             ctx.owner._month = month;
             ctx.rebuild();
-        });
+        }, ctx.settings);
         const now = new Date();
         const stamp = now.toDateString();
         ctx.updates.push(() => {if (new Date().toDateString() !== stamp) ctx.rebuild();});
         return;
     }
-    if (id === 'focus') {
-        heading(box, 'A moment of focus', c);
-        const line = row(10);
-        const time = text('', 'forma-countdown');
-        line.add_child(time); line.add_child(spacer());
-        const left = () => {
-            const end = Number(ctx.settings.get_int64('focus-end'));
-            return end ? Math.max(0, end - Math.floor(Date.now() / 1000)) : ctx.settings.get_int('focus-left');
-        };
-        const ring = focusRing(c, () => Math.min(1, left() / (ctx.settings.get_int('focus-minutes') * 60)));
-        ring.x_expand = false; ring.y_expand = false;
-        line.add_child(ring); box.add_child(line);
-        const caption = text('One thing at a time.', 'forma-small'); box.add_child(caption);
-        const controls = row();
-        const toggle = button('Start', c, () => {
-            const end = Number(ctx.settings.get_int64('focus-end'));
-            if (end > Date.now() / 1000) {
-                ctx.settings.set_int('focus-left', left()); ctx.settings.set_int64('focus-end', 0);
-            } else ctx.settings.set_int64('focus-end', Math.floor(Date.now() / 1000) + (left() || ctx.settings.get_int('focus-minutes') * 60));
-            update();
-        }, true);
-        controls.add_child(toggle);
-        controls.add_child(button('Reset', c, () => {
-            ctx.settings.set_int64('focus-end', 0);
-            ctx.settings.set_int('focus-left', ctx.settings.get_int('focus-minutes') * 60); update();
-        }));
-        box.add_child(controls);
-        const update = () => {
-            const seconds = left();
-            const end = Number(ctx.settings.get_int64('focus-end'));
-            if (end && !seconds) {
-                ctx.settings.set_int('focus-left', 0); ctx.settings.set_int64('focus-end', 0);
-                Main.notify('Focus complete', 'A little progress. Time for a little rest.');
-            }
-            time.text = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-            toggle.label = end && seconds ? 'Pause' : seconds ? 'Start' : 'Again';
-            caption.text = end && seconds ? 'You’re doing something good.' : 'One thing at a time.';
-            ring.queue_repaint();
-        };
-        update(); ctx.updates.push(update); return;
-    }
+    if (id === 'focus') return renderFocus(box, c, ctx);
     if (id === 'note') {
         heading(box, 'A little reminder', c, button('↗', c, () => ctx.owner.openPreferences()));
         const note = text(ctx.settings.get_string('note'), 'forma-note');
@@ -235,4 +216,56 @@ export function render(id, box, c, ctx) {
         };
         update(); ctx.updates.push(update);
     }
+}
+
+export function renderFocus(box, c, ctx, compact = false) {
+    heading(box, compact ? 'Focus' : 'A moment of focus', c);
+    const time = text('', 'forma-countdown');
+    const left = () => {
+        const end = Number(ctx.settings.get_int64('focus-end'));
+        return end ? Math.max(0, end - Math.floor(Date.now() / 1000)) : ctx.settings.get_int('focus-left');
+    };
+    const ring = focusRing(c, () => Math.min(1, left() / (ctx.settings.get_int('focus-minutes') * 60)), compact);
+    ring.x_expand = false; ring.y_expand = false;
+    if (compact) {
+        const dial = new St.Widget({width: 152, height: 152, x_align: Clutter.ActorAlign.CENTER,
+            layout_manager: new Clutter.BinLayout()});
+        ring.set_size(152, 152);
+        time.x_align = Clutter.ActorAlign.CENTER;
+        dial.add_child(ring);
+        dial.add_child(time);
+        box.add_child(dial);
+    } else {
+        const line = row(10);
+        line.add_child(time);
+        line.add_child(spacer());
+        line.add_child(ring);
+        box.add_child(line);
+    }
+    const caption = text('One thing at a time.', 'forma-small'); box.add_child(caption);
+    caption.visible = !compact;
+    const controls = row();
+    if (compact) controls.x_align = Clutter.ActorAlign.CENTER;
+    const toggle = button('Start', c, () => {
+        toggleFocus(ctx.settings);
+        update();
+    }, true);
+    controls.add_child(toggle);
+    controls.add_child(button('Reset', c, () => {
+        ctx.settings.set_int64('focus-end', 0);
+        ctx.settings.set_int('focus-left', ctx.settings.get_int('focus-minutes') * 60); update();
+    }));
+    box.add_child(controls);
+    const update = () => {
+        const seconds = left();
+        const end = Number(ctx.settings.get_int64('focus-end'));
+        time.text = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+        if (compact) time.style = seconds >= 6000 ? 'font-size: 25px; font-weight: 600; letter-spacing: 0;' :
+            'font-size: 30px; font-weight: 600; letter-spacing: 0;';
+        toggle.label = end && seconds ? 'Pause' : seconds ? (seconds < ctx.settings.get_int('focus-minutes') * 60 ? 'Resume' : 'Start') : 'Again';
+        caption.text = end && seconds ? 'You’re doing something good.' : 'One thing at a time.';
+        ring.queue_repaint();
+    };
+    update();
+    ctx.updates.push(update);
 }

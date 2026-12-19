@@ -10,7 +10,9 @@ const RoundedGlass = GObject.registerClass(class RoundedGlass extends Clutter.Sh
             'uniform float cardWidth; uniform float cardHeight; uniform float corner; uniform float silhouette;', `
             vec2 size = vec2(cardWidth, cardHeight);
             float r = min(corner, min(cardWidth, cardHeight) * 0.5);
-            vec2 point = cogl_tex_coord_in[0].st * size - size * 0.5;
+            // Clutter adds a two-pixel paint margin to the blurred surface.
+            vec2 textureExtent = size + (silhouette < -0.5 ? vec2(4.0) : vec2(0.0));
+            vec2 point = (cogl_tex_coord_in[0].st - vec2(0.5)) * textureExtent;
             if (silhouette > 1.5 && silhouette < 2.5) r = point.x * point.y > 0.0 ? min(cardWidth, cardHeight) * 0.34 : 18.0;
             vec2 p = abs(point) - size * 0.5 + r;
             float distance = length(max(p, vec2(0.0))) + min(max(p.x, p.y), 0.0) - r;
@@ -33,7 +35,7 @@ export function roundGlass(actor, radius, shape = 'rounded') {
         mask.set_uniform_float('cardWidth', 1, [Math.max(1, actor.width)]);
         mask.set_uniform_float('cardHeight', 1, [Math.max(1, actor.height)]);
         mask.set_uniform_float('corner', 1, [radius]);
-        mask.set_uniform_float('silhouette', 1, [shape === 'circle' ? 3 : shape === 'flower' ? 1 : shape === 'leaf' ? 2 : 0]);
+        mask.set_uniform_float('silhouette', 1, [shape === 'backdrop' ? -1 : shape === 'circle' ? 3 : shape === 'flower' ? 1 : shape === 'leaf' ? 2 : 0]);
     };
     let attached = false;
     const attach = () => {

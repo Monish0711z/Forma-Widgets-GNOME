@@ -104,6 +104,6 @@ export function panelPalette(style) {
     return {...style, opacity: Math.max(48, Math.min(68, style.opacity - 24)),
         tileOpacity: Math.round(62 + style._adaptive.busy * 0.12), blur: Math.max(18, style.blur),
         panel: fromHsl(hue, saturation * 0.6, dark ? 0.09 : 0.975),
-        background: fromHsl(hue, saturation, dark ? 0.16 : 0.93),
+        background: fromHsl(hue, saturation, dark ? 0.18 : 0.89),
         selected: fromHsl(hue, saturation, dark ? 0.23 : 0.87)};
 }

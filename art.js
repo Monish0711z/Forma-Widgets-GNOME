@@ -97,9 +97,26 @@ export function weatherArt(kind, color, size = 86) {
         }
     });
 }
-export function focusRing(c, fraction) {
+export function focusRing(c, fraction, compact = false) {
     return drawing(68, 68, (cr, w, h) => {
         const r = Math.min(w, h) * 0.4;
+        if (compact) {
+            const remaining = fraction();
+            flower(cr, w / 2, h / 2, r * 1.13, 12, 0.054);
+            ink(cr, c.accent, 0.15);
+            cr.fill();
+            cr.setLineCap(Cairo.LineCap.ROUND);
+            cr.setLineWidth(3);
+            for (let i = 0; i < 60; i++) {
+                const angle = i * TAU / 60 - Math.PI / 2;
+                const end = i % 5 ? r : r + 5;
+                ink(cr, c.accent, i < remaining * 60 ? 1 : 0.21);
+                cr.moveTo(w / 2 + (r - 4) * Math.cos(angle), h / 2 + (r - 4) * Math.sin(angle));
+                cr.lineTo(w / 2 + end * Math.cos(angle), h / 2 + end * Math.sin(angle));
+                cr.stroke();
+            }
+            return;
+        }
         cr.setLineWidth(5); ink(cr, c.accent, 0.16); cr.arc(w / 2, h / 2, r, 0, TAU); cr.stroke();
         cr.setLineCap(Cairo.LineCap.ROUND); ink(cr, c.accent);
         cr.arc(w / 2, h / 2, r, -Math.PI / 2, -Math.PI / 2 + Math.max(0.001, fraction()) * TAU); cr.stroke();

@@ -8,6 +8,8 @@ import Pango from 'gi://Pango';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import {panelGeometry, panelPillVisible, pillGreeting, rgba} from './model.js';
+import {renderPlan, renderSpaces} from './panelPages.js';
+import {renderAgenda} from './panelViews.js';
 import {column} from './views.js';
 import {renderMedia} from './mediaView.js';
 import {drawing, ink, weatherArt} from './art.js';
@@ -45,7 +47,7 @@ export class WidgetPanel {
         this.background = new Background.BackgroundManager({container: wallpaper,
             monitorIndex: Main.layoutManager.primaryIndex, controlPosition: false});
         this.blurEffect = new Shell.BlurEffect({radius: style.blur, brightness: style.blurBrightness, mode: Shell.BlurMode.ACTOR});
-        blurSurface.add_effect(this.blurEffect); roundGlass(this.backdrop, 28);
+        blurSurface.add_effect(this.blurEffect); roundGlass(this.backdrop, 28, 'backdrop');
         // Desktop stacking keeps application windows above every panel surface and input target.
         owner._layer.add_child(this.backdrop);
         this.actor = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, reactive: true, track_hover: true, can_focus: true,
@@ -58,25 +60,27 @@ export class WidgetPanel {
         const header = new St.BoxLayout({style_class: 'forma-panel-header'});
         this.tabs = {};
         for (const [id, label, icon] of [['dashboard', 'Dashboard', 'view-grid-symbolic'],
+            ['plan', 'Plan', 'x-office-calendar-symbolic'], ['spaces', 'Spaces', 'view-dual-symbolic'],
             ['performance', 'Performance', 'utilities-system-monitor-symbolic']]) {
             const content = new St.BoxLayout({style: 'spacing: 6px;', y_align: Clutter.ActorAlign.CENTER});
             const active = owner._panelTab === id;
-            if (id === 'performance') {
+            const labels = width >= 810 || (active && width >= 580);
+            if (id === 'performance' && (active || !labels)) {
                 const gauge = drawing(18, 18, (cr, w, h) => {
-                    ink(cr, active ? style.accent : style.foreground); cr.setLineWidth(1.7);
+                    ink(cr, active ? style.background : style.foreground); cr.setLineWidth(1.7);
                     cr.arc(w / 2, h * 0.7, w * 0.36, Math.PI, 0); cr.stroke();
                     cr.moveTo(w * 0.15, h * 0.78); cr.lineTo(w * 0.85, h * 0.78); cr.stroke();
                     cr.moveTo(w / 2, h * 0.67); cr.lineTo(w * 0.7, h * 0.3); cr.stroke();
                 });
                 gauge.x_expand = false; gauge.y_expand = false; gauge.x_align = Clutter.ActorAlign.CENTER; content.add_child(gauge);
-            } else content.add_child(new St.Icon({icon_name: icon, icon_size: 17, x_align: Clutter.ActorAlign.CENTER}));
-            if (width >= 640) {
+            } else if (active || !labels) content.add_child(new St.Icon({icon_name: icon, icon_size: 17, x_align: Clutter.ActorAlign.CENTER}));
+            if (labels) {
                 content.add_child(new St.Label({text: label, style_class: 'forma-panel-nav-label',
                     y_align: Clutter.ActorAlign.CENTER}));
             }
             const tab = new St.Button({child: content, can_focus: true, x_expand: true,
                 style_class: 'forma-panel-nav', accessible_name: label,
-                style: `color: ${active ? style.accent : style.foreground}; border-bottom: 3px solid ${active ? style.accent : 'transparent'};`});
+                style: `color: ${active ? style.background : style.foreground}; ${active ? 'background-color: ' + style.accent + ';' : ''}`});
             tab.connect('clicked', () => this.selectTab(id)); this.tabs[id] = tab; header.add_child(tab);
         }
         const close = new St.Button({label: '×', can_focus: true, style_class: 'forma-panel-close', accessible_name: 'Hide widget panel'});
@@ -86,7 +90,7 @@ export class WidgetPanel {
             this.setOpen(false);
         });
         header.add_child(close); this.actor.add_child(header);
-        this.nativePanel = owner._nativePanel ??= new NativePanel();
+        this.nativePanel = owner._nativePanel ??= new NativePanel(owner);
         this.nativePanel.attach(this.actor, this.contentWidth, style, header, owner._indicator.container, close);
         this.scroll = new St.ScrollView({x_expand: true, y_expand: true, overlay_scrollbars: true,
             hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC});
@@ -113,9 +117,12 @@ export class WidgetPanel {
             this._mountRows(cards,owner._panelLayout.extraRows);
         } else if (owner._panelTab === 'dashboard') {
             this.box.add_child(new St.Label({text: 'Add widgets from their right-click menu or Studio.', style_class: 'forma-panel-empty'}));
+        } else if (this.viewTab === 'plan') {
+            renderPlan(this);
+        } else if (this.viewTab === 'spaces') {
+            renderSpaces(this);
         } else {
             this.performance = renderPerformance(this.box,owner,style,this.contentWidth);
-            owner._updates.push(()=>this.performance.update());
         }
         const pillStyle=owner._wallpaper.panelStyle({x:geometry.x+(geometry.width-540)/2-monitor.x,y:work.y+2-monitor.y,width:540,height:56},monitor);
         this.pillPalette=pillStyle;
@@ -133,7 +140,7 @@ export class WidgetPanel {
             }));
             this.pillBackdrop.add_child(this.pillOutline);
         }
-        roundGlass(this.pillBackdrop,1000);
+        roundGlass(this.pillBackdrop, 1000, 'backdrop');
         owner._layer.add_child(this.pillBackdrop);
         const pillContent = new St.BoxLayout({style: 'spacing: 8px;'});
         const iconHost=new St.Widget({width:20,height:20,y_align:Clutter.ActorAlign.CENTER,layout_manager:new Clutter.BinLayout()});
@@ -145,7 +152,7 @@ export class WidgetPanel {
         this.clockChannel = new St.BoxLayout({
             orientation: Clutter.Orientation.HORIZONTAL,
             y_align: Clutter.ActorAlign.CENTER,
-            style: `min-width: 44px; padding: 3px 9px; border-radius: 12px; background-color: ${rgba(pillStyle.foreground, 10)};`,
+            style: `min-width: 44px; padding: 3px 9px; border-radius: 12px; color: ${pillStyle.background}; background-color: ${pillStyle.accent};`,
         });
         this.clockHours = new St.Label({style_class: 'forma-pill-digits', x_align: Clutter.ActorAlign.CENTER});
         this.clockMinutes = new St.Label({style_class: 'forma-pill-digits', x_align: Clutter.ActorAlign.CENTER});
@@ -186,13 +193,14 @@ export class WidgetPanel {
             width: 300, height: 40, x: geometry.x + (geometry.width - 300) / 2, y: work.y + 4,
             accessible_name: 'Show widget panel', style_class: 'forma-panel-tab',
             style: `background-color: transparent; background-gradient-direction: horizontal;
-                background-gradient-start: rgba(16, 18, 24, 0.5); background-gradient-end: rgba(16, 18, 24, 0);
+                background-gradient-start: ${rgba(pillStyle.background, 58)};
+                background-gradient-end: ${rgba(pillStyle.accent, 12)};
                 color: ${pillStyle.foreground}; border-color:${rgba(pillStyle.foreground,16)};`});
         owner._layer.add_child(this.tab);
         roundGlass(this.tab,1000);
         this.pillControls = this.nativePanel.pillHost;
         this.pillSearch = new St.Entry({
-            hint_text: 'Search', accessible_name: 'Search with GNOME',
+            hint_text: 'Search & actions', accessible_name: 'Search apps, files and actions',
             can_focus: true, visible: false, height: 32, width: 148,
             style_class: 'forma-pill-search',
             style: 'margin: 0; color: ' + pillStyle.foreground + '; background-color: ' + rgba(pillStyle.foreground, 10) + ';',
@@ -212,7 +220,7 @@ export class WidgetPanel {
         owner._layer.add_child(this.workspaceButton);
         this.pillControlsWidth = 0;
         owner._layer.add_child(this.pillControls);
-        this.search = new PillSearch(this.pillSearch, owner._layer, pillStyle, () => this.pillVisible && this._canReveal());
+        this.search = new PillSearch(this.pillSearch, owner._layer, pillStyle, () => this.pillVisible && this._canReveal(), owner, true);
         for(const property of ['x','y','width','height'])this.tab.connect(`notify::${property}`,()=>this._syncPillBackdrop());
         this.work = work;
         const previous=owner._pillLastLayout;
@@ -222,6 +230,10 @@ export class WidgetPanel {
         this._signals = [];
         this._windowSignals = new Map();
         const watch = (object, signal) => this._signals.push([object, object.connect(signal, () => this.refreshPill())]);
+        for (const role of ['screenRecording', 'screenSharing']) {
+            const indicator = Main.panel.statusArea[role];
+            if (indicator) watch(indicator, 'notify::visible');
+        }
         watch(global.display, 'notify::focus-window');
         watch(global.display, 'in-fullscreen-changed');
         watch(global.workspace_manager, 'active-workspace-changed');
@@ -323,7 +335,7 @@ export class WidgetPanel {
             !this.owner._panelOpen && !fullscreen, fullscreen);
         if (showWidePill) {
             const use24h = this.owner._settings.get_boolean('use-24h');
-            this.nativePanel.showWidePill({palette: this.pillPalette, pillWidth, animate: animateHandoff, weather, use24h});
+            this.nativePanel.showWidePill({palette: this.pillPalette, pillWidth, animate: animateHandoff, weather, use24h, media: this.owner._media.state});
         }
         if (fullscreen || useNativeBar) return;
         const now = GLib.DateTime.new_now_local();
@@ -337,23 +349,34 @@ export class WidgetPanel {
         const media = this.owner._media.state;
         const playingSpotify=spotifyTrack(media)&&media.status==='Playing';
         this.owner._lyrics.update(media);
-        this.pillVisible = panelPillVisible({visible: this._visible, open: this.owner._panelOpen, fullscreen});
-        const focusActive=['running','complete'].includes(focus.kind),urgentReminder=reminder&&reminder.due-seconds<=300;
+        this.pillVisible = panelPillVisible({visible, open: this.owner._panelOpen, fullscreen});
+        const focusActive = ['running', 'complete'].includes(focus.kind);
+        const urgentReminder = reminder && Math.abs(reminder.due - seconds) <= 300;
         const musicPill=playingSpotify&&!focusActive&&!urgentReminder;
-        const reminderPill=reminder&&!focusActive&&!musicPill;
+        const reminderPill = urgentReminder && !focusActive;
         this.pillArtwork.visible = Boolean(musicPill);
         if (musicPill) {
             this.pillCover.gicon = media.art;
             if (!media.art) this.pillCover.icon_name = 'audio-x-generic-symbolic';
         }
-        const greeting=pillGreeting(this.owner._pillGreeting,Date.now(),this.pillVisible&&!playingSpotify&&focus.kind==='idle'&&!reminder&&media?.status!=='Playing'&&!this.editing&&this.owner._wallpaper.interface.get_boolean('enable-animations'));
+        const idle = this.pillVisible && focus.kind === 'idle' && !reminder &&
+            !this._pillHovered && !this.pillSearch.clutter_text.has_key_focus() &&
+            !this.search.popup.visible && media?.status !== 'Playing' && !this.editing;
+        const greeting = pillGreeting(this.owner._pillGreeting, Date.now(), idle && animations);
         this.owner._pillGreeting=greeting.state;this.greetingMessage=greeting.message;
         this.lyricLabel.visible=Boolean(musicPill);this.lyricNext.visible=Boolean(greeting.message||focusActive||reminderPill);
         this.pillIcon.icon_name=musicPill?'audio-x-generic-symbolic':reminderPill?'alarm-symbolic':focus.kind==='paused'?'media-playback-pause-symbolic':'view-grid-symbolic';
-        const reminderWhen=reminder?GLib.DateTime.new_from_unix_local(reminder.due).format(this.owner._settings.get_boolean('use-24h')?'%a %H:%M':'%a %I:%M %p'):'';
-        if(focusActive){this.pillLabel.text=focus.title;this.lyricNext.text=reminder?`Next: ${reminder.title} · ${reminderWhen}`:focus.kind==='complete'?'A little progress. Take a breath.':'One thing at a time.';}
-        else if(reminderPill){this.pillLabel.text=reminder.due<=seconds?'Reminder · due now':`Next · ${reminderWhen}`;this.lyricNext.text=reminder.title;}
-        else if(musicPill) {
+        const reminderWhen = reminder ? GLib.DateTime.new_from_unix_local(reminder.due)
+            .format(this.owner._settings.get_boolean('use-24h') ? '%e %b %H:%M' : '%e %b %I:%M %p') : '';
+        if (focusActive) {
+            this.pillLabel.text = focus.title;
+            this.lyricNext.text = reminder ? `${reminderWhen} · ${reminder.title}` :
+                focus.kind === 'complete' ? 'Time for a break.' : 'One thing at a time.';
+        } else if (reminderPill) {
+            const minutes = Math.ceil((reminder.due - seconds) / 60);
+            this.pillLabel.text = minutes <= 0 ? 'Reminder · due now' : `In ${minutes} min · ${reminderWhen}`;
+            this.lyricNext.text = reminder.title;
+        } else if (musicPill) {
             const lyric=this.owner._lyrics.display(this.owner._media.position());
             this.pillLabel.text=`${media.title} · ${media.artist}`;
             this.lyricLabel.text=lyric.current;this.lyricNext.text=lyric.next;
@@ -392,8 +415,10 @@ export class WidgetPanel {
             const high = daily?.temperature_2m_max?.[0], low = daily?.temperature_2m_min?.[0];
             const forecast = daily?.weather_code?.[0];
             this.lyricNext.text = showClock && Number.isFinite(high) && Number.isFinite(low) && Number.isFinite(forecast)
-                ? daily.time[0] + ' · ' + condition(forecast).text + ' · ↑' + Math.round(high) + '° ↓' + Math.round(low) + '°'
+                ? now.format('%a, %e %b') + ' · ' + condition(forecast).text + ' · ↑' + Math.round(high) + '° ↓' + Math.round(low) + '°'
                 : 'Click to open your panel';
+            if (showClock && reminder)
+                this.lyricNext.text = `${reminderWhen} · ${reminder.title}`;
             this.lyricNext.show();
         }
         const baseWidth=musicPill?540:reminderPill?376:greeting.message||focusActive?352:300;
@@ -498,7 +523,7 @@ export class WidgetPanel {
         this.search.dismiss();
         if (this.nativePanel.menuOpen) Main.panel.menuManager.activeMenu.close();
         this._cancelHide();this._pillHovered=false;this.owner._panelOpen=false;this.pillVisible=false;
-        this.owner._performance.setActive(false);
+        this.owner._performance.setActive(Boolean(this.nativePanel.performanceMenu.isOpen));
         for(const actor of [this.actor,this.backdrop,this.tab,this.pillBackdrop,this.pillControls,this.pillSearch,this.workspaceButton]){
             actor.remove_all_transitions();actor.hide();
         }
@@ -513,7 +538,7 @@ export class WidgetPanel {
         this.pillSearch.set_position(searchX, Math.round(centerY - this.pillSearch.height / 2));
         this.workspaceButton.set_position(searchX + this.pillSearch.width + 8, centerY - 16);
         this.pillControls.set_position(this.workspaceButton.x + this.workspaceButton.width + 8, centerY - 16);
-        this.pillSearch.visible = Boolean(this.pillVisible && this._visible && !this._isFullscreen());
+        this.pillSearch.visible = Boolean(this.pillVisible && this._visible);
         this.workspaceButton.visible = this.pillSearch.visible;
         if (!this.pillSearch.visible || Main.overview.visible) this.search.dismiss();
         const popupWidth = Math.min(340, this.work.width - 24);
@@ -523,11 +548,12 @@ export class WidgetPanel {
             Math.min(this.work.x + this.work.width - popupWidth - 12, popupX))), Math.round(this.tab.y + this.tab.height + 8));
         this.pillControls.visible = this.pillSearch.visible && this.pillControls.get_n_children() > 0;
         const monitor=Main.layoutManager.primaryMonitor;this.pillWallpaper.set_position(monitor.x-this.tab.x,monitor.y-this.tab.y);
-        this.pillBackdrop.visible=Boolean(this.pillVisible&&this._visible&&!this._isFullscreen());}
+        this.pillBackdrop.visible = this.pillSearch.visible;}
 
     selectTab(id) {
-        if (!this._canReveal()||!['dashboard', 'performance'].includes(id)) return;
+        if (!this._canReveal()||!Object.hasOwn(this.tabs, id)) return;
         if (this.owner._settings.get_boolean('resize-mode')) this.owner._settings.set_boolean('resize-mode', false);
+        else if (id === this.viewTab) return;
         this.owner._panelTab = id; this.owner._panelScroll = 0; this.owner._panelOpen = true;
         this.owner._panelTabTransition=true;
         this.owner._queueBuild();
@@ -542,7 +568,10 @@ export class WidgetPanel {
         actor._formaScale = scale; actor.set_scale(scale, scale); parent.add_child(actor);
         const content = column(12); content.style = `padding: 16px; spacing: 12px; color: ${c.foreground};`;
         actor.add_child(content); const updates = [];
-        renderMedia(content, c, {owner: this.owner, actor, updates, panel: true, panelCompact: compact});
+        if (this.owner._media.state)
+            renderMedia(content, c, {owner: this.owner, actor, updates, panel: true, panelCompact: compact});
+        else
+            renderAgenda(content, c, this.owner, updates);
         this.owner._updates.push(() => {for (const update of updates) update();});
         this.mediaActor = actor;
     }
