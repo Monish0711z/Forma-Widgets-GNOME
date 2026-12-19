@@ -1,12 +1,14 @@
 <div align="center">
 
-# Forma · Material Widgets
+<img src="docs/branding/forma-logo.png" alt="Forma logo" width="128">
 
-**A GNOME desktop that comes together.**
+# Forma
+
+**Material widgets for a desktop that feels like yours.**
 
 Wallpaper-inspired widgets, a shared dashboard and a pill for the essentials.
 
-GNOME Shell 51 · GPL-3.0-or-later
+![GNOME Shell 51](https://img.shields.io/badge/GNOME%20Shell-51-8b9cdb?style=flat-square) ![GPL 3.0 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-b5a7dd?style=flat-square)
 
 [Install](#install) · [Features](#features) · [Dhruva Dock](#dhruva-dock) · [Privacy](#privacy)
 
@@ -48,9 +50,7 @@ Log out and back in after installation or updates. Open Forma Studio from the ap
 
 [Dhruva Dock](https://github.com/NarkAgni/dhruva), by NarkAgni and contributors, can hold the workspace indicator, app launchers and system controls while Forma keeps its pill above the desktop. Enable Dhruva's panel mode and Forma's **Merge widgets into panel** option.
 
-![Forma pill with Dhruva Dock](docs/screenshots/dhruva-pill.png)
-
-![Forma dashboard with Dhruva Dock](docs/screenshots/dhruva-dashboard.png)
+[Watch Forma with Dhruva Dock](docs/videos/dhruva.mp4)
 
 ## Privacy
 
