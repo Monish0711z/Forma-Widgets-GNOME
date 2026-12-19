@@ -35,9 +35,9 @@ https://github.com/user-attachments/assets/c7c0c165-d1bf-464d-a688-b67d99f2d4fa
 | **Spaces** | Workspace overview and window switching |
 | **Performance** | Available CPU, memory, GPU, network, storage and temperature readings |
 
-The compact pill brings time, weather, media, reminders, workspace controls and search within reach. Search for apps, places and available files, or try `focus` and `remind 20m Stretch`.
+The compact pill brings time, weather, media, reminders, workspace controls and search within reach. The clock remains visible alongside album artwork and Spotify lyrics. Search for apps, places and available files, or try `focus` and `remind 20m Stretch`.
 
-Arrange widgets on a grid, drag their edges to resize them, and reset each widget in Forma Studio. Right-click a widget for its options.
+Use the bell in the panel header to view and dismiss notifications. Arrange widgets on a grid, drag their edges to resize them, and reset each widget in Forma Studio. Right-click a widget for its options.
 
 With Dash to Dock, Forma expands across the top when a window reaches the pill or is maximized. The time and weather popup includes a calendar and dismissible notifications.
 

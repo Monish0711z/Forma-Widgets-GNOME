@@ -244,3 +244,68 @@ export function renderSpaces(panel) {
     panel.actor.connect('notify::mapped', refresh);
     refresh();
 }
+
+
+export function renderNotifications(panel) {
+    const {owner, palette, contentWidth} = panel;
+    const area = tile(palette, contentWidth);
+    panel.box.add_child(area);
+    const clear = button('Clear all', palette, () => {
+        for (const source of Main.messageTray.getSources()) {
+            for (const notification of [...source.notifications]) {
+                if (!notification.resident) notification.destroy();
+            }
+        }
+        refresh();
+    });
+    area.add_child(header('Notifications', clear));
+    const list = column(8);
+    area.add_child(list);
+    let signature = '';
+    const refresh = () => {
+        if (!panel.actor.mapped || !owner._panelOpen) return;
+        const entries = Main.messageTray.getSources().flatMap(source =>
+            source.notifications.map(notification => ({source, notification})));
+        entries.sort((a, b) => b.notification.datetime.compare(a.notification.datetime));
+        const next = JSON.stringify(entries.map(({source, notification}) =>
+            [source.title, notification.title, notification.body, notification.datetime.to_unix(), notification.resident]));
+        if (signature === next) return;
+        signature = next;
+        list.destroy_all_children();
+        clear.reactive = clear.can_focus = entries.some(({notification}) => !notification.resident);
+        clear.opacity = clear.reactive ? 255 : 100;
+        if (!entries.length) list.add_child(text('No notifications', 'forma-small'));
+        for (const {source, notification} of entries) {
+            const details = column(3);
+            details.add_child(text(source.title, 'forma-kicker'));
+            details.add_child(text(notification.title, 'forma-body'));
+            if (notification.body) {
+                const body = text(notification.body, 'forma-small');
+                body.clutter_text.line_wrap = true;
+                details.add_child(body);
+            }
+            const open = new St.Button({child: details, x_expand: true, can_focus: true,
+                style_class: 'forma-status-notification',
+                style: `background-color: ${rgba(palette.accent, 9)};`});
+            open.connect('clicked', () => {
+                if (source.notifications.includes(notification)) notification.activate();
+                panel.setOpen(false);
+            });
+            const line = row(8);
+            line.add_child(open);
+            if (!notification.resident) {
+                const dismiss = button('×', palette, () => {
+                    if (source.notifications.includes(notification)) notification.destroy();
+                    signature = '';
+                    refresh();
+                });
+                dismiss.accessible_name = `Dismiss ${notification.title}`;
+                line.add_child(dismiss);
+            }
+            list.add_child(line);
+        }
+    };
+    owner._updates.push(refresh);
+    panel.actor.connect('notify::mapped', refresh);
+    refresh();
+}

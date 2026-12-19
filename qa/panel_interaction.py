@@ -128,11 +128,14 @@ def run(evaluate, screenshot, log):
     evaluate("global.forma._panel.setOpen(true,false);true")
     time.sleep(0.3)
     screenshot('panel-agenda-dark.png')
-    for page in ['plan', 'spaces', 'dashboard']:
+    for page in ['plan', 'spaces', 'notifications', 'dashboard']:
         evaluate(f"global.forma._panel.selectTab('{page}');true")
         time.sleep(0.55)
         evaluate(f"global.forma._panel.viewTab==='{page}' && global.forma._panel.actor.mapped")
         screenshot('page-' + page + '.png')
+        if page == 'notifications':
+            evaluate("Main.notify('Forma fixture','A test notification');global.forma._updates.forEach(update=>update());true")
+            evaluate("global.findAction(global.forma._panel.box,'Clear all').emit('clicked',1);Main.messageTray.getSources().every(source=>source.notifications.every(notification=>notification.resident))")
         if page == 'plan':
             evaluate("global.findAction(global.forma._panel.box,'+10m').emit('clicked',1);JSON.parse(global.forma._settings.get_string('reminders'))[0].due>Date.now()/1000+4100")
             evaluate("global.findAction(global.forma._panel.box,'Done').emit('clicked',1);JSON.parse(global.forma._settings.get_string('reminders')).length===1")
@@ -232,7 +235,7 @@ def run(evaluate, screenshot, log):
         evaluate("!global.forma._panel.actor.visible && global.forma._panel.tab.visible")
         evaluate("global.qaLyrics=global.forma._lyrics;global.forma._lyrics={update:()=>{},display:()=>({current:'An original lyric fixture',next:''})};global.qaMusic={name:'org.mpris.MediaPlayer2.spotify',identity:'Spotify',status:'Playing',title:'Artwork fixture',artist:'Forma',album:'Test album',duration:200,art:new Gio.BytesIcon({bytes:new GLib.Bytes(GLib.base64_decode('iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAAPElEQVR4nO3OMQEAIAwDsAlDHSYnh2ng6o4c+VN9z9uk0gEhISGhdEBISEgoHRASEhJKB4SEhITSAaFfA3i8DgQvseuLAAAAAElFTkSuQmCC'))})};Object.defineProperty(global.forma._media,'state',{configurable:true,get:()=>global.qaMusic});global.pointer.notify_absolute_motion(GLib.get_monotonic_time(),200,800);global.forma._panel.refreshPill();true")
         time.sleep(0.4)
-        evaluate("global.forma._panel.pillArtwork.visible && global.forma._panel.pillCover.gicon.equal(global.qaMusic.art) && !global.forma._panel.statusIconHost.visible && global.forma._panel.tab.height===56")
+        evaluate("global.forma._panel.clockChannel.visible && global.forma._panel.clockHours.text.length===2 && global.forma._panel.pillArtwork.visible && global.forma._panel.pillCover.gicon.equal(global.qaMusic.art) && !global.forma._panel.statusIconHost.visible && global.forma._panel.tab.height===56")
         screenshot('pill-album-art.png')
         evaluate("global.qaMusic.art=null;global.forma._panel.refreshPill();global.forma._panel.pillCover.icon_name==='audio-x-generic-symbolic'")
         evaluate("delete global.forma._media.state;global.forma._lyrics=global.qaLyrics;global.forma._panel.refreshPill();true")

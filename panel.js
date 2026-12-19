@@ -8,7 +8,7 @@ import Pango from 'gi://Pango';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import {panelGeometry, panelPillVisible, pillGreeting, rgba} from './model.js';
-import {renderPlan, renderSpaces} from './panelPages.js';
+import {renderPlan, renderSpaces, renderNotifications} from './panelPages.js';
 import {renderAgenda} from './panelViews.js';
 import {column} from './views.js';
 import {renderMedia} from './mediaView.js';
@@ -83,6 +83,15 @@ export class WidgetPanel {
                 style: `color: ${active ? style.background : style.foreground}; ${active ? 'background-color: ' + style.accent + ';' : ''}`});
             tab.connect('clicked', () => this.selectTab(id)); this.tabs[id] = tab; header.add_child(tab);
         }
+        const notifications = new St.Button({
+            child: new St.Icon({icon_name: 'preferences-system-notifications-symbolic', icon_size: 16}),
+            can_focus: true, accessible_name: 'Notifications', style_class: 'forma-panel-nav',
+            style: `color: ${owner._panelTab === 'notifications' ? style.background : style.foreground};
+                ${owner._panelTab === 'notifications' ? 'background-color: ' + style.accent + ';' : ''}`,
+        });
+        notifications.connect('clicked', () => this.selectTab('notifications'));
+        this.tabs.notifications = notifications;
+        header.add_child(notifications);
         const close = new St.Button({label: '×', can_focus: true, style_class: 'forma-panel-close', accessible_name: 'Hide widget panel'});
         close.connect('clicked', () => {
             owner._settings.set_boolean('locked', true);
@@ -121,6 +130,8 @@ export class WidgetPanel {
             renderPlan(this);
         } else if (this.viewTab === 'spaces') {
             renderSpaces(this);
+        } else if (this.viewTab === 'notifications') {
+            renderNotifications(this);
         } else {
             this.performance = renderPerformance(this.box,owner,style,this.contentWidth);
         }
@@ -388,7 +399,9 @@ export class WidgetPanel {
         } else if (media?.status === 'Playing') this.pillLabel.text = `♫ ${media.title}`;
         const showClock = !focusActive && !reminderPill && !musicPill && !greeting.message &&
             focus.kind !== 'paused' && media?.status !== 'Playing';
-        this.clockChannel.visible = showClock;
+        this.clockChannel.visible = showClock || musicPill;
+        this.clockHours.text = now.format(this.owner._settings.get_boolean('use-24h') ? '%H' : '%I');
+        this.clockMinutes.text = now.format('%M');
         this.statusIconHost.visible = !showClock && !musicPill;
         this.clockWeatherRow.visible = showClock;
         this.pillLabel.visible = !showClock;
@@ -441,7 +454,7 @@ export class WidgetPanel {
         const height=hovered?(musicPill||reminderPill||greeting.message||focusActive?60:54):musicPill||reminderPill||greeting.message||focusActive?56:40;
         const textWidth = showClock
             ? width - this.clockChannel.get_preferred_width(-1)[1] - 30
-            : width - (musicPill ? 66 : 62);
+            : width - (musicPill ? 66 + this.clockChannel.get_preferred_width(-1)[1] + 8 : 62);
         for (const label of [this.pillLabel, this.lyricLabel, this.lyricNext])
             label.width = Math.max(1, textWidth);
         const shape=`${width}:${height}:${this.pillControlsWidth}`,x=Math.round(this.geometry.x+(this.geometry.width-width-this.pillControlsWidth)/2),y=this.work.y+4;
@@ -459,7 +472,7 @@ export class WidgetPanel {
         this.tab.visible = this.pillVisible;
         this.tab.reactive = this.pillVisible;
         this.tab.can_focus = this.pillVisible;
-        this.tab.accessible_name=[this.pillLabel.text,musicPill?this.lyricLabel.text:this.lyricNext.visible?this.lyricNext.text:''].filter(Boolean).join(' · ');
+        this.tab.accessible_name=[musicPill ? this.clockHours.text + ':' + this.clockMinutes.text : '',this.pillLabel.text,musicPill?this.lyricLabel.text:this.lyricNext.visible?this.lyricNext.text:''].filter(Boolean).join(' · ');
         this._syncPillBackdrop();
     }
 
