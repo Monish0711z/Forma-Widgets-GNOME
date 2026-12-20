@@ -85,7 +85,7 @@ export class WidgetPanel {
         }
         const notifications = new St.Button({
             child: new St.Icon({icon_name: 'preferences-system-notifications-symbolic', icon_size: 16}),
-            can_focus: true, accessible_name: 'Notifications', style_class: 'forma-panel-nav',
+            can_focus: true, accessible_name: 'Notifications', style_class: 'forma-panel-nav forma-panel-notifications',
             style: `color: ${owner._panelTab === 'notifications' ? style.background : style.foreground};
                 ${owner._panelTab === 'notifications' ? 'background-color: ' + style.accent + ';' : ''}`,
         });
