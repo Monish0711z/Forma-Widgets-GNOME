@@ -26,7 +26,7 @@ export default class FormaPreferences extends ExtensionPreferences {
         const widgets = new Adw.PreferencesPage({title: 'Widgets', icon_name: 'view-grid-symbolic'});
         const about = new Adw.PreferencesPage({title: 'About', icon_name: 'help-about-symbolic'});
         for (const page of [desktop, appearance, everyday, widgets, about]) window.add(page);
-        this._updatesPage(window, about);
+        this._updatesPage(window, about, settings);
         const layout = new Adw.PreferencesGroup({title: 'Desktop widgets',
             description: 'Arrange and resize widgets directly on your desktop.'});
         const panel = new Adw.PreferencesGroup({title: 'Panel &amp; pill',
@@ -160,9 +160,9 @@ export default class FormaPreferences extends ExtensionPreferences {
         }
     }
 
-    _updatesPage(window, page) {
+    _updatesPage(window, page, settings) {
         const group = new Adw.PreferencesGroup({title: 'Forma updates',
-            description: 'Checks GitHub Releases when Studio opens. Updates are installed only when you choose.'});
+            description: 'Studio checks GitHub on opening. Updates are installed only when you choose.'});
         page.add(group);
         const row = new Adw.ActionRow({title: `Forma · version ${this.metadata.version}`,
             subtitle: 'Check for updates', subtitle_lines: 0, use_markup: false});
@@ -170,6 +170,10 @@ export default class FormaPreferences extends ExtensionPreferences {
         const install = new Gtk.Button({label: 'Update', valign: Gtk.Align.CENTER, visible: false,
             css_classes: ['suggested-action']});
         row.add_suffix(check); row.add_suffix(install); group.add(row);
+        const notifications = new Adw.SwitchRow({title: 'Update notifications',
+            subtitle: 'Check GitHub periodically and notify about new releases'});
+        settings.bind('update-notifications', notifications, 'active', Gio.SettingsBindFlags.DEFAULT);
+        group.add(notifications);
         const link = new Gtk.LinkButton({label: 'View releases', uri: RELEASE_PAGE, halign: Gtk.Align.START});
         group.add(link);
         const updater = new FormaUpdater(this.metadata.version);

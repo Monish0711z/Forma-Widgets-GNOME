@@ -10,7 +10,7 @@ extra_sources=()
 modules=(
     art citySuggestions color fileIO glass landscape lyrics lyricsModel media mediaView
     metricsModel model nativePanel panel panelPages panelViews performance performanceView
-    pillModel pillSearch quickActions updateModel updater views wallpaper weather
+    pillModel pillSearch quickActions updateModel updateNotify updateTransport updater views wallpaper weather
 )
 for module in "${modules[@]}"; do
     extra_sources+=("--extra-source=$module.js")

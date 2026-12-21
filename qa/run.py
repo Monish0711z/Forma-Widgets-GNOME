@@ -105,25 +105,39 @@ def screenshot(name):
                     "const result=await new Shell.Screenshot().screenshot(false,stream); stream.close(null); return result; })()")
 
 try:
+    if '--notifications-only' in sys.argv:
+        time.sleep(8)
+        evaluate("global.forma=Main.extensionManager.lookup('forma-widgets@forma.desktop').stateObj;global.n=global.forma._updateNotifier;global.notices=[];global.n.notify=v=>global.notices.push(v);global.n.isGithubInstall=async()=>true;global.n.fetch=async()=>new TextEncoder().encode(JSON.stringify({tag_name:'v44',assets:[{name:'forma-widgets@forma.desktop.shell-extension.zip',state:'uploaded',size:100,digest:'sha256:'+'a'.repeat(64),browser_download_url:'https://github.com/Monish0711z/Forma-Widgets-GNOME/releases/download/v44/forma-widgets%40forma.desktop.shell-extension.zip'}]}));global.n.check();true")
+        time.sleep(0.5)
+        evaluate("global.notices.join(',')==='44' && global.forma._settings.get_int('notified-update-version')===44")
+        evaluate("global.n.check();true")
+        time.sleep(0.3)
+        evaluate("global.notices.join(',')==='44'")
+        evaluate("global.forma._settings.set_boolean('update-notifications',false);global.n.check();true")
+        time.sleep(0.3)
+        evaluate("global.notices.join(',')==='44' && global.n.initialTimer===null && global.n.intervalTimer===null")
+        print('SHELL_UPDATE_NOTIFICATION_OK', flush=True)
+        raise SystemExit(0)
     if '--update-install-only' in sys.argv:
         import hashlib
         import zipfile
         time.sleep(8)
         update = work / 'fixture-update.zip'
+        current_version = json.loads((extension / 'metadata.json').read_text())['version']
         with zipfile.ZipFile(bundle) as source, zipfile.ZipFile(update, 'w') as target:
             for entry in source.infolist():
                 data = source.read(entry.filename)
                 if entry.filename == 'metadata.json':
                     metadata = json.loads(data)
-                    metadata['version'] = 43
-                    metadata['version-name'] = '43'
+                    metadata['version'] = current_version + 1
+                    metadata['version-name'] = str(current_version + 1)
                     data = json.dumps(metadata).encode()
                 target.writestr(entry, data)
         installed_metadata = extension / 'metadata.json'
         marker = work / 'data/forma/github-install.json'
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.write_text(json.dumps({'source': 'github', 'metadataSha256': hashlib.sha256(installed_metadata.read_bytes()).hexdigest()}))
-        subprocess.run(['gjs', '-m', str(project / 'qa/updater-install-shell.js'), str(update)], check=True, timeout=30)
+        subprocess.run(['gjs', '-m', str(project / 'qa/updater-install-shell.js'), str(update), str(current_version)], check=True, timeout=30)
         raise SystemExit(0)
     if '--prefs-only' in sys.argv:
         time.sleep(8)

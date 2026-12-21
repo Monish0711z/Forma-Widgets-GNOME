@@ -23,6 +23,7 @@ import {WidgetPanel} from './panel.js';
 import {renderDashboard} from './panelViews.js';
 import {PerformanceService} from './performance.js';
 import {LyricsService} from './lyrics.js';
+import {UpdateNotifier} from './updateNotify.js';
 
 export default class FormaExtension extends Extension {
     enable() {
@@ -84,6 +85,7 @@ export default class FormaExtension extends Extension {
             if (key === 'widgets' && this._lastClick && Date.now() - this._lastClick.at < 500)
                 this._replayId = this._lastClick.id;
             if (['weather-city', 'weather-units', 'weather-location'].includes(key)) this._weather.refresh();
+            if (key === 'update-notifications') this._updateNotifier?.sync();
             if (['widgets', 'locked', 'snap', 'resize-mode', 'panel-mode', 'pill-depth', 'adaptive-colors', 'adaptive-blur', 'adaptive-opacity', 'playful'].includes(key) && !this._dragging) this._queueBuild();
             this._syncVisibility();
             this._show.setToggleState(this._settings.get_boolean('visible'));
@@ -105,6 +107,8 @@ export default class FormaExtension extends Extension {
         this._performance = new PerformanceService(() => this._panel?.performance?.update());
         this._lyrics = new LyricsService(() => this._panel?.refreshPill());
         this._media = new MediaService(() => this._mediaChanged());
+        this._updateNotifier = new UpdateNotifier(this._settings, this.metadata.version, version =>
+            Main.notify('Forma update available', `Version ${version} is available. Open Forma Studio to update.`));
         this._build();
         this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
             // A session can outlive the tile that started it (for example when music starts).
@@ -771,6 +775,8 @@ export default class FormaExtension extends Extension {
         if (this._timer) GLib.source_remove(this._timer);
         if (this._rebuildSource) GLib.source_remove(this._rebuildSource);
         this._timer = this._rebuildSource = null;
+        this._updateNotifier?.destroy();
+        this._updateNotifier = null;
         this._weather?.destroy();
         this._media?.destroy();
         this._lyrics?.destroy(); this._performance?.destroy();

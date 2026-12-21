@@ -55,7 +55,7 @@ Log out and back in after installation or updates. Open **Forma Studio** from th
 
 On a fresh install, Forma starts with the merged panel, wallpaper-adaptive styling and the digital clock, calendar and weather widgets. Click the pill to open the dashboard. Use **Arrange widgets** or **Resize widgets** to customize the desktop layout, and enable more widgets in Forma Studio.
 
-In Forma Studio, **About → Forma updates** checks GitHub Releases when opened. Choose **Update** to install a compatible release, then log out and back in. The updater requires `unzip` and `cp` and is for installations made with the GitHub source installer; extension-manager installations should use their own update mechanism. The first update will be available after a GitHub release is published.
+Forma can notify you when a new GitHub release is available; turn these notifications off in **Forma Studio → About**. Studio also checks GitHub Releases when opened. Choose **Update** to install a compatible release, then log out and back in. The updater requires `unzip` and `cp` and is for installations made with the GitHub source installer; extension-manager installations should use their own update mechanism. The first update will be available after a GitHub release is published.
 
 Extension Manager availability depends on GNOME Extensions review.
 

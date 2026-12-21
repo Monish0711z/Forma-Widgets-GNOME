@@ -5,6 +5,7 @@ for module in *.js; do node --check "$module"; done
 for suite in qa/*.mjs; do node "$suite"; done
 gjs -m qa/async-io.js
 gjs -m qa/updater-integration.js
+gjs -m qa/update-notify.js
 glib-compile-schemas --strict schemas
 GSETTINGS_BACKEND=memory gjs -m qa/defaults.js
 bash build.sh dist/local-test

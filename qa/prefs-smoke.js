@@ -22,12 +22,13 @@ app.connect('activate', () => {
             visit(widget);
             for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) walk(child, visit);
         };
-        let updateRow = null, checkButton = null;
+        let updateRow = null, checkButton = null, notifySwitch = null;
         walk(win, widget => {
             if (widget instanceof Adw.ActionRow && widget.title.startsWith('Forma · version ')) updateRow = widget;
             if (widget instanceof Gtk.Button && widget.get_label() === 'Check') checkButton = widget;
+            if (widget instanceof Adw.SwitchRow && widget.title === 'Update notifications') notifySwitch = widget;
         });
-        if (!updateRow || !checkButton) throw new Error('Updater controls missing');
+        if (!updateRow || !checkButton || !notifySwitch) throw new Error('Updater controls missing');
         const rows = [];
         walk(win, widget => { if (widget instanceof Adw.ActionRow && widget.activatable) rows.push(widget); });
         const names = ['Petal clock', 'Digital clock', 'Weather', 'Calendar', 'Focus', 'Note', 'System', 'Robot'];
