@@ -4,6 +4,7 @@ const asset = {name: UPDATE_ASSET, state: 'uploaded', size: 123, digest: `sha256
     browser_download_url: `${RELEASE_PAGE}/download/v43/${UPDATE_ASSET}`};
 const release = {tag_name: 'v43', draft: false, prerelease: false, assets: [asset]};
 assert.equal(releaseInfo(release, 42).version, 43);
+assert.equal(releaseInfo({...release, assets: [{...asset, browser_download_url: `${RELEASE_PAGE}/download/v43/${encodeURIComponent(UPDATE_ASSET)}`}]}, 42).version, 43);
 assert.equal(releaseInfo(release, 43).newer, false);
 assert.throws(() => releaseInfo({...release, prerelease: true}, 42));
 assert.throws(() => releaseInfo({...release, tag_name: 'v43.0'}, 42));

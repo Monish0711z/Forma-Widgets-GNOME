@@ -12,8 +12,9 @@ export function releaseInfo(release, installedVersion) {
     const asset = (release.assets ?? []).filter(item => item.name === UPDATE_ASSET && item.state === 'uploaded');
     if (asset.length !== 1) throw new Error('The release does not have one Forma extension package.');
     const item = asset[0];
-    const expectedUrl = `${RELEASE_PAGE}/download/${release.tag_name}/${UPDATE_ASSET}`;
-    if (item.browser_download_url !== expectedUrl || !Number.isSafeInteger(item.size) || item.size <= 0 || item.size > 20 * 1024 * 1024 || !/^sha256:[0-9a-f]{64}$/i.test(item.digest ?? ''))
+    const assetBase = `${RELEASE_PAGE}/download/${release.tag_name}/`;
+    const urls = [assetBase + UPDATE_ASSET, assetBase + encodeURIComponent(UPDATE_ASSET)];
+    if (!urls.includes(item.browser_download_url) || !Number.isSafeInteger(item.size) || item.size <= 0 || item.size > 20 * 1024 * 1024 || !/^sha256:[0-9a-f]{64}$/i.test(item.digest ?? ''))
         throw new Error('The release package or its checksum is invalid.');
     return {version, newer: true, url: item.browser_download_url, size: item.size, digest: item.digest.slice(7).toLowerCase()};
 }
