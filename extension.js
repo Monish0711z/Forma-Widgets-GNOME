@@ -83,7 +83,7 @@ export default class FormaExtension extends Extension {
             if (key === 'widgets' && this._lastClick && Date.now() - this._lastClick.at < 500)
                 this._replayId = this._lastClick.id;
             if (['weather-city', 'weather-units', 'weather-location'].includes(key)) this._weather.refresh();
-            if (['widgets', 'locked', 'snap', 'resize-mode', 'panel-mode', 'adaptive-colors', 'adaptive-blur', 'adaptive-opacity', 'playful'].includes(key) && !this._dragging) this._queueBuild();
+            if (['widgets', 'locked', 'snap', 'resize-mode', 'panel-mode', 'pill-depth', 'adaptive-colors', 'adaptive-blur', 'adaptive-opacity', 'playful'].includes(key) && !this._dragging) this._queueBuild();
             this._syncVisibility();
             this._show.setToggleState(this._settings.get_boolean('visible'));
             this._edit.setToggleState(!this._settings.get_boolean('locked'));

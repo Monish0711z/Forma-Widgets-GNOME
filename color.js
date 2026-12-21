@@ -107,3 +107,14 @@ export function panelPalette(style) {
         background: fromHsl(hue, saturation, dark ? 0.18 : 0.89),
         selected: fromHsl(hue, saturation, dark ? 0.23 : 0.87)};
 }
+
+// Keep the pill distinct from the wallpaper while borrowing a restrained hue.
+export function pillPalette(style) {
+    const [hue, saturation] = hsl(rgb(style.accent));
+    const tint = clamp(saturation * 0.25, 0.04, 0.14);
+    return {...style,
+        panel: fromHsl(hue, tint, 0.10),
+        background: fromHsl(hue, tint, 0.18),
+        foreground: fromHsl(hue, 0.08, 0.96),
+        accent: fromHsl(hue, clamp(saturation * 0.45, 0.12, 0.30), 0.78)};
+}

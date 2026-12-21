@@ -8,6 +8,7 @@ import Pango from 'gi://Pango';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import {panelGeometry, panelPillVisible, pillGreeting, rgba} from './model.js';
+import {pillPalette} from './color.js';
 import {renderPlan, renderSpaces, renderNotifications} from './panelPages.js';
 import {renderAgenda} from './panelViews.js';
 import {column} from './views.js';
@@ -135,15 +136,23 @@ export class WidgetPanel {
         } else {
             this.performance = renderPerformance(this.box,owner,style,this.contentWidth);
         }
-        const pillStyle=owner._wallpaper.panelStyle({x:geometry.x+(geometry.width-540)/2-monitor.x,y:work.y+2-monitor.y,width:540,height:56},monitor);
+        const wideStyle=owner._wallpaper.panelStyle({x:geometry.x+(geometry.width-540)/2-monitor.x,y:work.y+2-monitor.y,width:540,height:56},monitor);
+        const pillStyle = pillPalette(wideStyle);
+        this.widePalette = wideStyle;
         this.pillPalette=pillStyle;
-        this.pillBackdrop=new St.Widget({width:300,height:40,opacity:128,clip_to_allocation:true,offscreen_redirect:Clutter.OffscreenRedirect.ALWAYS,layout_manager:new Clutter.FixedLayout()});
+        const pillDepth = owner._settings.get_int('pill-depth');
+        this.pillBackdrop=new St.Widget({width:300,height:40,opacity:Math.max(100, Math.min(240, 200 + pillDepth * 2)),clip_to_allocation:true,offscreen_redirect:Clutter.OffscreenRedirect.ALWAYS,layout_manager:new Clutter.FixedLayout()});
         this.pillBlurSurface=new St.Widget({width:260,height:32,clip_to_allocation:true,layout_manager:new Clutter.FixedLayout()});
         this.pillBackdrop.add_child(this.pillBlurSurface);
         this.pillWallpaper=new St.Widget({width:monitor.width,height:monitor.height});this.pillBlurSurface.add_child(this.pillWallpaper);
         this.pillBackground=new Background.BackgroundManager({container:this.pillWallpaper,monitorIndex:Main.layoutManager.primaryIndex,controlPosition:false});
         this.pillBlurEffect=new Shell.BlurEffect({radius:Math.max(12,Math.min(28,pillStyle.blur*0.55)),brightness:pillStyle.blurBrightness,mode:Shell.BlurMode.ACTOR});
         this.pillBlurSurface.add_effect(this.pillBlurEffect);
+        this.pillTint = new St.Widget({style: `background-color: ${rgba(pillStyle.panel, Math.max(50, Math.min(98, 80 + pillDepth * 0.45)))};`});
+        this.pillTint.add_constraint(new Clutter.BindConstraint({
+            source: this.pillBlurSurface, coordinate: Clutter.BindCoordinate.SIZE,
+        }));
+        this.pillBackdrop.add_child(this.pillTint);
         if (!pillStyle._adaptive.dark) {
             this.pillOutline = new St.Widget({style_class: 'forma-pill-outline'});
             this.pillOutline.add_constraint(new Clutter.BindConstraint({
@@ -204,8 +213,8 @@ export class WidgetPanel {
             width: 300, height: 40, x: geometry.x + (geometry.width - 300) / 2, y: work.y + 4,
             accessible_name: 'Show widget panel', style_class: 'forma-panel-tab',
             style: `background-color: transparent; background-gradient-direction: horizontal;
-                background-gradient-start: ${rgba(pillStyle.background, 58)};
-                background-gradient-end: ${rgba(pillStyle.accent, 12)};
+                background-gradient-start: ${rgba(pillStyle.background, Math.max(0, 58 + Math.min(0, pillDepth)))};
+                background-gradient-end: ${rgba(pillStyle.accent, Math.max(0, 12 + Math.min(0, pillDepth)))};
                 color: ${pillStyle.foreground}; border-color:${rgba(pillStyle.foreground,16)};`});
         owner._layer.add_child(this.tab);
         roundGlass(this.tab,1000);
@@ -346,7 +355,7 @@ export class WidgetPanel {
             !this.owner._panelOpen && !fullscreen, fullscreen);
         if (showWidePill) {
             const use24h = this.owner._settings.get_boolean('use-24h');
-            this.nativePanel.showWidePill({palette: this.pillPalette, pillWidth, animate: animateHandoff, weather, use24h, media: this.owner._media.state});
+            this.nativePanel.showWidePill({palette: this.widePalette, pillWidth, animate: animateHandoff, weather, use24h, media: this.owner._media.state});
         }
         if (fullscreen || useNativeBar) return;
         const now = GLib.DateTime.new_now_local();

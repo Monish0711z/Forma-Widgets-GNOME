@@ -26,7 +26,7 @@ https://github.com/user-attachments/assets/c7c0c165-d1bf-464d-a688-b67d99f2d4fa
 
 ## Features
 
-**Make space for what matters.** Place widgets on the desktop or bring them together in a top-center panel. Colors and blur adapt to your wallpaper.
+**Make space for what matters.** Place widgets on the desktop or bring them together in a top-center panel. Colors and blur adapt to your wallpaper. In Forma Studio, adjust Pill transparency depth to make the pill more transparent or more opaque.
 
 | View | What’s inside |
 | --- | --- |
@@ -73,7 +73,7 @@ Media controls use local MPRIS players. Player artwork may be fetched from its H
 
 ## Development
 
-Run `bash qa/check.sh` for syntax, model, schema and bundle checks. Run `bash build.sh` to create the extension ZIP in `dist/`.
+Run `bash qa/check.sh` for syntax, model, schema and bundle checks. Run `bash build.sh` to create the extension ZIP in `dist/`. See the [learning guide](docs/LEARNING.md) and [security review notes](docs/SECURITY-REVIEW.md) for the code structure, data access and limits of these checks.
 
 Report issues with your GNOME version, dock extensions and reproduction steps on [GitHub Issues](https://github.com/Monish0711z/Forma-Widgets-GNOME/issues).
 

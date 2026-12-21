@@ -37,6 +37,11 @@ export default class FormaPreferences extends ExtensionPreferences {
         const adaptive = new Adw.PreferencesGroup({title: 'In tune with your wallpaper',
             description: 'Optional desktop controls. The merged panel always adapts its colors, blur and glass opacity automatically. Wallpaper analysis stays local; saved manual styles are kept.'});
         home.add(adaptive);
+        const pillDepth = new Adw.SpinRow({title: 'Pill transparency depth',
+            subtitle: '0 keeps the automatic appearance · higher values make the pill more opaque',
+            adjustment: new Gtk.Adjustment({lower: -20, upper: 40, step_increment: 5, page_increment: 10})});
+        settings.bind('pill-depth', pillDepth, 'value', Gio.SettingsBindFlags.DEFAULT);
+        adaptive.add(pillDepth);
         for (const [key, title, subtitle] of [
             ['adaptive-colors', 'Wallpaper colors', 'Create a coordinated palette from your wallpaper, with light or dark surfaces where each widget sits'],
             ['adaptive-blur', 'Adaptive glass', 'Use more blur over busy details and choose a readable light or dark glass tint'],
@@ -232,7 +237,7 @@ export default class FormaPreferences extends ExtensionPreferences {
             if (save) {
                 const file = await dialog.save(window, null);
                 const theme = {format: 'forma', version: 4, widgets: readConfig(settings), note: settings.get_string('note'),
-                    panel: {enabled: settings.get_boolean('panel-mode')},
+                    panel: {enabled: settings.get_boolean('panel-mode'), pillDepth: settings.get_int('pill-depth')},
                     weatherCity: settings.get_string('weather-city'), weatherUnits: settings.get_string('weather-units'),
                     adaptive: Object.fromEntries(['adaptive-colors', 'adaptive-blur', 'adaptive-opacity', 'playful'].map(key => [key, settings.get_boolean(key)]))};
                 file.replace_contents(JSON.stringify(theme, null, 2), null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null);
@@ -251,6 +256,8 @@ export default class FormaPreferences extends ExtensionPreferences {
                 for (const key of ['adaptive-colors', 'adaptive-blur', 'adaptive-opacity', 'playful'])
                     if (typeof theme.adaptive?.[key] === 'boolean') settings.set_boolean(key, theme.adaptive[key]);
                 if (typeof theme.panel?.enabled === 'boolean') settings.set_boolean('panel-mode', theme.panel.enabled);
+                if (Number.isInteger(theme.panel?.pillDepth) && theme.panel.pillDepth >= -20 && theme.panel.pillDepth <= 40)
+                    settings.set_int('pill-depth', theme.panel.pillDepth);
             }
         } catch (error) {
             if (error.matches?.(Gtk.DialogError, Gtk.DialogError.DISMISSED)) return;

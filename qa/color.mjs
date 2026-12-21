@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {analyze, adaptiveStyle, contrast, panelPalette} from '../color.js';
+import {analyze, adaptiveStyle, contrast, panelPalette, pillPalette, hsl, rgb} from '../color.js';
 import {defaults} from '../model.js';
 const flat = (r, g, b) => analyze(Uint8Array.from(Array.from({length: 64}, () => [r, g, b]).flat()), 8, 8, 3, 24);
 const dark = flat(15, 30, 45), light = flat(235, 222, 205);
@@ -43,3 +43,12 @@ for (const stats of [dark,light,noisy]) {
     assert.ok(glass(stats).tileOpacity>=62&&glass(stats).tileOpacity<=74);
 }
 console.log('Panel blur and glass opacity adapt automatically to background detail.');
+
+for (const stats of [dark, light, blue, rose, flat(245, 245, 245)]) {
+    const pill = pillPalette(glass(stats));
+    assert.ok(hsl(rgb(pill.background))[1] <= 0.15);
+    assert.ok(contrast(pill.foreground, pill.background) > 7);
+    assert.ok(contrast(pill.accent, pill.panel) > 4.5);
+}
+assert.notEqual(pillPalette(glass(blue)).background, pillPalette(glass(rose)).background);
+console.log('Pill retains a subtle wallpaper hue and readable dark surface on light and colorful backgrounds.');

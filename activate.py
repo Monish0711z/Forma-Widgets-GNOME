@@ -1,5 +1,6 @@
 """Preserve the enabled extension list and activate Forma at the next login."""
 import json
+import shutil
 from pathlib import Path
 from gi.repository import Gio
 
@@ -25,14 +26,18 @@ if uuid not in updated:
     updated.append(uuid)
 settings.set_strv('enabled-extensions', updated)
 Gio.Settings.sync()
-apps = Path.home() / '.local/share/applications'
+data_dir = Path.home() / '.local/share'
+icon = data_dir / 'icons/hicolor/512x512/apps/forma-studio.png'
+icon.parent.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(Path(__file__).parent / 'docs/branding/forma-studio.png', icon)
+apps = data_dir / 'applications'
 apps.mkdir(parents=True, exist_ok=True)
 (apps / 'forma-studio.desktop').write_text('''[Desktop Entry]
 Type=Application
 Name=Forma Studio
 Comment=Customize your Material-inspired desktop widgets
 Exec=gnome-extensions prefs forma-widgets@forma.desktop
-Icon=view-grid-symbolic
+Icon=forma-studio
 Terminal=false
 Categories=Settings;DesktopSettings;
 Keywords=widgets;material;desktop;clock;forma;
