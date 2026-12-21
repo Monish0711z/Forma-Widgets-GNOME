@@ -53,7 +53,7 @@ bash install.sh
 
 Log out and back in after installation or updates. Open **Forma Studio** from the app launcher or the Forma tray menu.
 
-To open the dashboard, enable **Merge widgets into panel** in the Forma menu and click the pill. Use **Arrange widgets** or **Resize widgets** to customize the desktop layout.
+On a fresh install, Forma starts with the merged panel, wallpaper-adaptive styling and the digital clock, calendar and weather widgets. Click the pill to open the dashboard. Use **Arrange widgets** or **Resize widgets** to customize the desktop layout, and enable more widgets in Forma Studio.
 
 Extension Manager availability depends on GNOME Extensions review.
 

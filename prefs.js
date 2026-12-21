@@ -16,27 +16,34 @@ export default class FormaPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
         window.set_default_size(760, 850);
-        window.set_title('Forma');
-        const home = new Adw.PreferencesPage({title: 'Studio', icon_name: 'applications-graphics-symbolic'});
-        window.add(home);
-        const intro = new Adw.PreferencesGroup({title: 'Small things. More personality.',
-            description: 'Use Arrange widgets to move between grid cells. Resize widgets shows draggable borders. The merged panel opens at the top center and follows your wallpaper palette.'});
-        home.add(intro);
-        for (const [key, title, subtitle] of [
-            ['visible', 'Show widgets', 'A quiet layer on your desktop'],
-            ['locked', 'Lock positions', 'Turn off to drag widgets; the panel menu also has this control'],
-            ['resize-mode', 'Resize widgets', 'Show borders with draggable sides and corners · Escape cancels a resize'],
-            ['panel-mode', 'Merge widgets into panel', 'Pack selected widgets into one Material drawer · desktop positions are kept'],
-            ['use-24h', '24-hour clock', 'Use your preferred way to read the time'],
-            ['snap', 'Grid placement', 'Show a 24-pixel grid and move block by block; keep 12 pixels between widgets'],
+        window.set_title('Forma Studio');
+        window.search_enabled = true;
+        const desktop = new Adw.PreferencesPage({title: 'Desktop', icon_name: 'user-desktop-symbolic'});
+        const appearance = new Adw.PreferencesPage({title: 'Appearance', icon_name: 'applications-graphics-symbolic'});
+        const everyday = new Adw.PreferencesPage({title: 'Everyday', icon_name: 'starred-symbolic'});
+        const widgets = new Adw.PreferencesPage({title: 'Widgets', icon_name: 'view-grid-symbolic'});
+        for (const page of [desktop, appearance, everyday, widgets]) window.add(page);
+        const layout = new Adw.PreferencesGroup({title: 'Desktop widgets',
+            description: 'Arrange and resize widgets directly on your desktop.'});
+        const panel = new Adw.PreferencesGroup({title: 'Panel &amp; pill',
+            description: 'Bring selected widgets together in the panel at the top of your screen.'});
+        desktop.add(layout);
+        desktop.add(panel);
+        for (const [group, key, title, subtitle] of [
+            [layout, 'visible', 'Show widgets', 'Display your desktop widgets'],
+            [layout, 'locked', 'Lock positions', 'Turn off to move widgets'],
+            [layout, 'resize-mode', 'Resize widgets', 'Drag widget edges and corners · Escape cancels'],
+            [layout, 'snap', 'Grid placement', 'Move widgets in even steps'],
+            [panel, 'panel-mode', 'Merge widgets into panel', 'Keep your desktop positions for later'],
+            [panel, 'use-24h', '24-hour clock', 'Use 24-hour time in Forma'],
         ]) {
             const control = new Adw.SwitchRow({title, subtitle});
             settings.bind(key, control, 'active', Gio.SettingsBindFlags.DEFAULT);
-            intro.add(control);
+            group.add(control);
         }
-        const adaptive = new Adw.PreferencesGroup({title: 'In tune with your wallpaper',
-            description: 'Optional desktop controls. The merged panel always adapts its colors, blur and glass opacity automatically. Wallpaper analysis stays local; saved manual styles are kept.'});
-        home.add(adaptive);
+        const adaptive = new Adw.PreferencesGroup({title: 'Wallpaper &amp; glass',
+            description: 'Desktop widget styling follows these settings. The panel adapts automatically.'});
+        appearance.add(adaptive);
         const pillDepth = new Adw.SpinRow({title: 'Pill transparency depth',
             subtitle: '0 keeps the automatic appearance · higher values make the pill more opaque',
             adjustment: new Gtk.Adjustment({lower: -20, upper: 40, step_increment: 5, page_increment: 10})});
@@ -52,37 +59,40 @@ export default class FormaPreferences extends ExtensionPreferences {
             settings.bind(key, control, 'active', Gio.SettingsBindFlags.DEFAULT);
             adaptive.add(control);
         }
-        const companion = new Adw.PreferencesGroup({title: 'A tiny friend', description: 'A round robot with a blinking visor, a little antenna and a happy click reaction. Drag it anywhere in Arrange mode.'});
-        home.add(companion);
+        const widgetList = new Adw.PreferencesGroup({title: 'Customize widgets',
+            description: 'Choose a widget to adjust its appearance, size and placement.'});
+        widgets.add(widgetList);
+        const companion = new Adw.PreferencesGroup({title: 'Companion'});
+        widgets.add(companion);
         const showRobot = new Adw.SwitchRow({title: 'Show round robot', active: readConfig(settings).avatar.enabled});
         showRobot.connect('notify::active', () => updateConfig(settings, 'avatar', {enabled: showRobot.active}));
         settings.connect('changed::widgets', () => {const enabled = readConfig(settings).avatar.enabled; if (showRobot.active !== enabled) showRobot.active = enabled;});
         companion.add(showRobot);
-        const weather = new Adw.PreferencesGroup({title: 'Your corner of the sky', description: 'Live conditions and a three-day forecast from Open-Meteo. Updates every 15 minutes. Last successful weather stays available offline.'});
-        home.add(weather);
+        const weather = new Adw.PreferencesGroup({title: 'Weather', description: 'Forecasts are provided by Open-Meteo and refreshed every 15 minutes.'});
+        everyday.add(weather);
         const city = new Adw.EntryRow({title: 'City (for example London, UK)', text: settings.get_string('weather-city'), show_apply_button: true});
         weather.add(city);
         const suggestions = new CitySuggestions(city, settings);
         weather.add(suggestions.widget);
-        weather.add(new Adw.ActionRow({title: 'Choose your weather city',
-            subtitle: 'Type at least two characters, then select a city and region. Search text is sent to Open-Meteo for suggestions. Your location is never detected automatically.'}));
+        weather.add(new Adw.ActionRow({title: 'City suggestions',
+            subtitle: 'Enter at least two characters. Search text is sent to Open-Meteo; location is not detected automatically.'}));
         window.connect('close-request', () => { suggestions.destroy(); return false; });
         const units = new Adw.ComboRow({title: 'Temperature units', model: Gtk.StringList.new(['Celsius · °C', 'Fahrenheit · °F']), selected: settings.get_string('weather-units') === 'fahrenheit' ? 1 : 0});
         units.connect('notify::selected', () => settings.set_string('weather-units', units.selected ? 'fahrenheit' : 'celsius'));
         weather.add(units);
-        const layout = new Adw.PreferencesGroup({title: 'A fresh composition', description: 'Reset widget styling and positions to the new Pixel layout. Your note and weather city are kept.'});
-        home.add(layout);
+        const resetLayout = new Adw.PreferencesGroup({title: 'Layout', description: 'Reset widget styling and positions. Your note and weather city are kept.'});
+        desktop.add(resetLayout);
         const reset = new Gtk.Button({label: 'Reset to Pixel layout', css_classes: ['pill']});
         reset.connect('clicked', () => settings.set_string('widgets', '{}'));
-        layout.add(reset);
-        const focus = new Adw.PreferencesGroup({title: 'A moment of focus'});
-        home.add(focus);
+        resetLayout.add(reset);
+        const focus = new Adw.PreferencesGroup({title: 'Focus'});
+        everyday.add(focus);
         const duration = new Adw.SpinRow({title: 'Session length', subtitle: 'Minutes · applies to your next reset',
             adjustment: new Gtk.Adjustment({lower: 1, upper: 180, step_increment: 1})});
         settings.bind('focus-minutes', duration, 'value', Gio.SettingsBindFlags.DEFAULT);
         focus.add(duration);
-        const reminders = new Adw.PreferencesGroup({title:'Next reminder',description:'Local reminders shown in the pill. Dates and times use your system timezone. Your note is kept separately.'});
-        home.add(reminders);
+        const reminders = new Adw.PreferencesGroup({title:'Reminders',description:'Local reminders shown in the pill. Dates and times use your system timezone. Your note is kept separately.'});
+        everyday.add(reminders);
         const upcoming=GLib.DateTime.new_now_local().add_minutes(30);
         const reminderTitle=new Adw.EntryRow({title:'Reminder'});
         const reminderDate=new Adw.EntryRow({title:'Date · YYYY-MM-DD',text:upcoming.format('%F')});
@@ -106,8 +116,8 @@ export default class FormaPreferences extends ExtensionPreferences {
             entries.push({id:GLib.uuid_string_random(),title:title.slice(0,120),due});settings.set_string('reminders',JSON.stringify(entries));
             reminderTitle.text='';reminderStatus.title='Reminder added';});
         settings.connect('changed::reminders',refreshReminders);refreshReminders();
-        const notes = new Adw.PreferencesGroup({title: 'On your mind', description: 'A small place for the things you want to keep close.'});
-        home.add(notes);
+        const notes = new Adw.PreferencesGroup({title: 'Note'});
+        everyday.add(notes);
         const editor = new Gtk.TextView({wrap_mode: Gtk.WrapMode.WORD_CHAR,
             top_margin: 18, bottom_margin: 18, left_margin: 18, right_margin: 18,
             height_request: 150, hexpand: true});
@@ -116,9 +126,9 @@ export default class FormaPreferences extends ExtensionPreferences {
         notes.add(frame);
         editor.buffer.connect('changed', buffer => settings.set_string('note',
             buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), false)));
-        const themes = new Adw.PreferencesGroup({title: 'Keep your composition',
+        const themes = new Adw.PreferencesGroup({title: 'Themes',
             description: 'Export your styling, layout and note as a JSON file. Import it whenever you want a familiar desktop.'});
-        home.add(themes);
+        appearance.add(themes);
         const actions = new Gtk.Box({spacing: 12, homogeneous: true});
         for (const [title, save] of [['Import theme', false], ['Export theme', true]]) {
             const button = new Gtk.Button({label: title, css_classes: save ? ['suggested-action', 'pill'] : ['pill']});
@@ -129,9 +139,20 @@ export default class FormaPreferences extends ExtensionPreferences {
         const icons = ['alarm-symbolic', 'preferences-system-time-symbolic', 'weather-clear-symbolic', 'x-office-calendar-symbolic', 'media-playback-start-symbolic',
             'document-edit-symbolic', 'speedometer-symbolic', 'face-smile-symbolic'];
         for (const [index, id] of IDS.entries()) {
-            const page = new Adw.PreferencesPage({title: NAMES[id], icon_name: icons[index]});
-            window.add(page);
+            const page = new Adw.PreferencesPage({title: NAMES[id], vexpand: true});
             this._widgetPage(page, settings, id);
+            const header = new Adw.HeaderBar({title_widget: new Gtk.Label({label: NAMES[id], css_classes: ['title']})});
+            const back = new Gtk.Button({icon_name: 'go-previous-symbolic', tooltip_text: 'Back to widgets'});
+            back.connect('clicked', () => window.close_subpage());
+            header.pack_start(back);
+            const subpage = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
+            subpage.append(header);
+            subpage.append(page);
+            const row = new Adw.ActionRow({title: NAMES[id], activatable: true});
+            row.add_prefix(new Gtk.Image({icon_name: icons[index], pixel_size: 20}));
+            row.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
+            row.connect('activated', () => window.present_subpage(subpage));
+            widgetList.add(row);
         }
     }
 
@@ -166,7 +187,7 @@ export default class FormaPreferences extends ExtensionPreferences {
             g.add(row); entries.push([row, key]);
         };
         const identity = group(`${NAMES[id]}, your way.`, id === 'calendar' ?
-            'Double-click to flip between the calendar and now playing. The media side keeps today’s date visible. You can also flip from its right-click menu.' : 'Changes appear immediately on your desktop.');
+            'On the desktop, double-click to flip between the calendar and media. In the panel, media has its own space.' : 'Changes appear immediately on your desktop.');
         toggle(identity, 'enabled', 'Show this widget');
         const reset = new Adw.ActionRow({title: 'Reset to defaults', subtitle: 'Restore this widget’s appearance, size, position and panel membership. Personal content is kept.'});
         const resetButton = new Gtk.Button({label: 'Reset', valign: Gtk.Align.CENTER});

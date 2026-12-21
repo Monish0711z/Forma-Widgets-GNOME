@@ -18,13 +18,35 @@ export function defaults(id) {
     const palette = ['Rose', 'Rose', 'Butter', 'Rose', 'Sage', 'Rose', 'Sky', 'Lavender'][index];
     const widths = [220, 220, 350, 350, 280, 280, 280, 200];
     const heights = [220, 304, 240, 304, 220, 200, 132, 220];
-    return {enabled: true, x: positions[index][0], y: positions[index][1],
+    return {enabled: ['clock', 'weather', 'calendar'].includes(id), x: positions[index][0], y: positions[index][1],
         width: widths[index], height: heights[index], monitor: -1, radius: 36, padding: 24,
         shape: id === 'analog' ? 'flower' : id === 'clock' ? 'pill' : id === 'note' ? 'leaf' : 'rounded',
         opacity: 97, blur: 0, font: 'Outfit', fontSize: 14, scale: 100,
         border: false, shadow: false, expanded: false, flow: true, adaptive: true, playful: true,
         inPanel: true, panelOrder: index, ...PALETTES[palette]};
 }
+// Preserve the old implicit defaults for installations created before version 3.
+export function preserveLegacyDefaults(settings) {
+    if (settings.get_int('design-version') >= 3) return;
+    for (const [key, oldDefault] of [
+        ['panel-mode', false], ['use-24h', true], ['adaptive-colors', false],
+        ['adaptive-blur', false], ['adaptive-opacity', false],
+    ]) {
+        if (settings.get_user_value(key) === null) settings.set_boolean(key, oldDefault);
+    }
+    let raw;
+    try { raw = JSON.parse(settings.get_string('widgets')); } catch { raw = {}; }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) raw = {};
+    for (const id of IDS) {
+        const value = raw[id];
+        const widget = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+        if (typeof widget.enabled !== 'boolean') widget.enabled = true;
+        raw[id] = widget;
+    }
+    settings.set_string('widgets', JSON.stringify(raw));
+    settings.set_int('design-version', 3);
+}
+
 export function readConfig(settings) {
     let raw;
     try { raw = JSON.parse(settings.get_string('widgets')); } catch { raw = {}; }

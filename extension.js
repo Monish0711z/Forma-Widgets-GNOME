@@ -12,7 +12,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Background from 'resource:///org/gnome/shell/ui/background.js';
-import {IDS, NAMES, SHAPES, PALETTES, readConfig, updateConfig, resetWidget, panelGeometry, panelWorkArea, dashboardLayout, filledPanelRows, panelRows, rgba, snapPosition, arrangePosition, overlaps, resizeBounds, GRID} from './model.js';
+import {IDS, NAMES, SHAPES, PALETTES, readConfig, preserveLegacyDefaults, updateConfig, resetWidget, panelGeometry, panelWorkArea, dashboardLayout, filledPanelRows, panelRows, rgba, snapPosition, arrangePosition, overlaps, resizeBounds, GRID} from './model.js';
 import {roundGlass} from './glass.js';
 import {flowerSurface} from './art.js';
 import {render, column} from './views.js';
@@ -35,6 +35,7 @@ export default class FormaExtension extends Extension {
             this._settings.set_string('widgets', '{}');
             this._settings.set_int('design-version', 2);
         }
+        preserveLegacyDefaults(this._settings);
         this._updates = []; this._cards = []; this._menus = [];
         this._widgetSignals = new Map();
         this._month = 0; this._dragging = false;

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readConfig, snapPosition, arrangePosition, overlaps, resizeBounds, panelRows, filledPanelRows, dashboardLayout, panelPillVisible, pillGreeting, panelGeometry, panelWorkArea, DASHBOARD, resetWidget, GRID, defaults, IDS} from '../model.js';
+import {readConfig, snapPosition, arrangePosition, overlaps, resizeBounds, panelRows, filledPanelRows, dashboardLayout, panelPillVisible, pillGreeting, panelGeometry, panelWorkArea, DASHBOARD, resetWidget, GRID, defaults, IDS, preserveLegacyDefaults} from '../model.js';
 const settings = value => ({get_string: () => value});
 const bad = readConfig(settings(JSON.stringify({weather:{width:2,height:99999,shape:'evil',background:'url(file:///etc/passwd)',font:'A"; color:red;',scale:null}, clock:{x:-20}})));
 assert.equal(bad.weather.width, 180);
@@ -9,6 +9,29 @@ assert.equal(bad.weather.background, defaults('weather').background);
 assert.ok(!bad.weather.font.includes(';'));
 assert.equal(bad.clock.x, 0);
 assert.equal(Object.keys(readConfig(settings('not-json'))).length, IDS.length);
+assert.deepEqual(IDS.filter(id => defaults(id).enabled), ['clock', 'weather', 'calendar']);
+const legacyValues = {'design-version': 2, widgets: JSON.stringify({clock: {enabled: false, x: 100}, weather: {width: 400}}), 'panel-mode': true};
+const legacyStore = {
+    get_int: key => legacyValues[key], get_string: key => legacyValues[key],
+    get_user_value: key => Object.hasOwn(legacyValues, key) ? legacyValues[key] : null,
+    set_boolean: (key, value) => {legacyValues[key] = value;},
+    set_string: (key, value) => {legacyValues[key] = value;},
+    set_int: (key, value) => {legacyValues[key] = value;},
+};
+preserveLegacyDefaults(legacyStore);
+const legacyWidgets = JSON.parse(legacyValues.widgets);
+assert.equal(legacyWidgets.clock.enabled, false);
+assert.equal(legacyWidgets.clock.x, 100);
+assert.equal(legacyWidgets.weather.width, 400);
+assert.equal(legacyWidgets.weather.enabled, true);
+assert.equal(legacyWidgets.analog.enabled, true);
+assert.equal(legacyValues['panel-mode'], true);
+assert.equal(legacyValues['use-24h'], true);
+assert.equal(legacyValues['adaptive-colors'], false);
+assert.equal(legacyValues['design-version'], 3);
+const frozenLegacy = JSON.stringify(legacyValues); preserveLegacyDefaults(legacyStore);
+assert.equal(JSON.stringify(legacyValues), frozenLegacy);
+
 const monitor = {width:1440,height:900};
 assert.deepEqual(snapPosition(492,80,220,220,monitor,[{x:250,y:80,width:220,height:220}],true), {x:490,y:80});
 assert.deepEqual(snapPosition(-500,2000,220,220,monitor,[],false), {x:16,y:664});

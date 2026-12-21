@@ -18,16 +18,31 @@ app.connect('activate', () => {
     win.present();
     print('FORMA_PREFERENCES_OK');
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
-        const buttons = [];
-        const walk = widget => {
-            if (widget instanceof Gtk.Button && widget.get_label() === 'Reset') buttons.push(widget);
-            for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) walk(child);
+        const walk = (widget, visit) => {
+            visit(widget);
+            for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) walk(child, visit);
         };
-        walk(win);
-        if (buttons.length !== 8) throw new Error(`Expected 8 widget reset buttons, found ${buttons.length}`);
+        const rows = [];
+        walk(win, widget => { if (widget instanceof Adw.ActionRow && widget.activatable) rows.push(widget); });
+        const names = ['Petal clock', 'Digital clock', 'Weather', 'Calendar', 'Focus', 'Note', 'System', 'Robot'];
+        const widgetRows = names.map(name => rows.find(row => row.title === name));
+        if (widgetRows.some(row => !row)) throw new Error('Widget navigation rows missing');
         const settings = prefs.getSettings(), original = settings.get_string('widgets'), note = settings.get_string('note');
         const config = JSON.parse(original); config.analog = {...config.analog, width: 400}; config.clock = {...config.clock, width: 400};
-        settings.set_string('widgets', JSON.stringify(config)); buttons[0].emit('clicked');
+        settings.set_string('widgets', JSON.stringify(config));
+        for (const [index, row] of widgetRows.entries()) {
+            row.emit('activated');
+            const buttons = [];
+            walk(win, widget => { if (widget instanceof Gtk.Button && widget.get_label() === 'Reset') buttons.push(widget); });
+            if (buttons.length !== 1) throw new Error(`Widget ${names[index]} has ${buttons.length} reset buttons`);
+            if (index === 0) buttons[0].emit('clicked');
+            win.close_subpage();
+        }
+        widgetRows[0].emit('activated');
+        const reopened = [];
+        walk(win, widget => { if (widget instanceof Gtk.Button && widget.get_label() === 'Reset') reopened.push(widget); });
+        if (reopened.length !== 1) throw new Error('Widget page could not reopen');
+        win.close_subpage();
         const after = JSON.parse(settings.get_string('widgets'));
         if (after.analog.width !== 220 || after.clock.width !== 400 || settings.get_string('note') !== note)
             throw new Error('Per-widget reset changed the wrong settings');

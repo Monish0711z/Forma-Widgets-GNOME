@@ -105,6 +105,17 @@ def screenshot(name):
                     "const result=await new Shell.Screenshot().screenshot(false,stream); stream.close(null); return result; })()")
 
 try:
+    if '--prefs-only' in sys.argv:
+        time.sleep(8)
+        evaluate("global.forma=Main.extensionManager.lookup('forma-widgets@forma.desktop').stateObj;global.s=global.forma._settings;global.s.get_boolean('panel-mode') && global.s.get_boolean('visible') && global.s.get_boolean('locked') && global.s.get_boolean('snap') && !global.s.get_boolean('resize-mode') && !global.s.get_boolean('use-24h') && global.s.get_boolean('adaptive-colors') && global.s.get_boolean('adaptive-blur') && global.s.get_boolean('adaptive-opacity') && global.s.get_boolean('playful') && global.s.get_int('pill-depth')===0 && global.forma._cards.map(c=>c._formaId).sort().join(',')==='calendar,clock,weather'")
+        print('FRESH_INSTALL_DEFAULTS_OK', flush=True)
+        prefs = subprocess.Popen(['gjs', '-m', str(project / 'qa/prefs-smoke.js')],
+                                 stdout=log, stderr=log, env={**os.environ, 'WAYLAND_DISPLAY': 'forma-test'})
+        time.sleep(5)
+        screenshot('preferences.png')
+        prefs.terminate()
+        prefs.wait(timeout=3)
+        raise SystemExit(0)
     if '--corners' in sys.argv:
         time.sleep(9)
         evaluate("Main.overview.hide();Main.messageTray.hide();global.forma=Main.extensionManager.lookup('forma-widgets@forma.desktop').stateObj;global.forma._wallpaper.background.set_string('primary-color','#28538a');global.forma._wallpaper.background.set_string('color-shading-type','solid');global.forma._settings.set_boolean('panel-mode',true);true")
