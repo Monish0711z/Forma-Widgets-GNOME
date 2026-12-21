@@ -22,6 +22,12 @@ app.connect('activate', () => {
             visit(widget);
             for (let child = widget.get_first_child(); child; child = child.get_next_sibling()) walk(child, visit);
         };
+        let updateRow = null, checkButton = null;
+        walk(win, widget => {
+            if (widget instanceof Adw.ActionRow && widget.title.startsWith('Forma · version ')) updateRow = widget;
+            if (widget instanceof Gtk.Button && widget.get_label() === 'Check') checkButton = widget;
+        });
+        if (!updateRow || !checkButton) throw new Error('Updater controls missing');
         const rows = [];
         walk(win, widget => { if (widget instanceof Adw.ActionRow && widget.activatable) rows.push(widget); });
         const names = ['Petal clock', 'Digital clock', 'Weather', 'Calendar', 'Focus', 'Note', 'System', 'Robot'];
@@ -64,6 +70,9 @@ app.connect('activate', () => {
         if(!done)throw new Error('Reminder completion control missing');done.emit('clicked');
         if(JSON.parse(settings.get_string('reminders')).length!==0||settings.get_string('note')!==note)throw new Error('Reminder completion changed personal content');
         settings.set_string('reminders',remindersOriginal);print('FORMA_REMINDER_EDITOR_OK');
+        let about = null; walk(win, widget => { if (widget instanceof Adw.PreferencesPage && widget.title === 'About') about = widget; });
+        if (!about) throw new Error('About page missing');
+        win.set_visible_page(about);
         return GLib.SOURCE_REMOVE;
     });
 });

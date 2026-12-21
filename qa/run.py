@@ -28,7 +28,7 @@ threading.Thread(target=lyrics_server.serve_forever, daemon=True).start()
 
 project = Path(__file__).resolve().parent.parent
 work = Path(tempfile.mkdtemp(prefix='forma-qa-'))
-os.environ.update(XDG_CONFIG_HOME=str(work / 'config'), XDG_DATA_HOME=str(work / 'data'),
+os.environ.update(XDG_CONFIG_HOME=str(work / 'config'), XDG_DATA_HOME=str(work / 'data'), XDG_CACHE_HOME=str(work / 'cache'),
                   GSETTINGS_BACKEND='keyfile', NO_AT_BRIDGE='1',
                   GI_TYPELIB_PATH='/usr/lib64/gnome-shell:/usr/lib64/gnome-shell/girepository-1.0:/usr/lib64/mutter-51',
                   LD_LIBRARY_PATH='/usr/lib64/gnome-shell')
@@ -105,6 +105,26 @@ def screenshot(name):
                     "const result=await new Shell.Screenshot().screenshot(false,stream); stream.close(null); return result; })()")
 
 try:
+    if '--update-install-only' in sys.argv:
+        import hashlib
+        import zipfile
+        time.sleep(8)
+        update = work / 'fixture-update.zip'
+        with zipfile.ZipFile(bundle) as source, zipfile.ZipFile(update, 'w') as target:
+            for entry in source.infolist():
+                data = source.read(entry.filename)
+                if entry.filename == 'metadata.json':
+                    metadata = json.loads(data)
+                    metadata['version'] = 43
+                    metadata['version-name'] = '43'
+                    data = json.dumps(metadata).encode()
+                target.writestr(entry, data)
+        installed_metadata = extension / 'metadata.json'
+        marker = work / 'data/forma/github-install.json'
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(json.dumps({'source': 'github', 'metadataSha256': hashlib.sha256(installed_metadata.read_bytes()).hexdigest()}))
+        subprocess.run(['gjs', '-m', str(project / 'qa/updater-install-shell.js'), str(update)], check=True, timeout=30)
+        raise SystemExit(0)
     if '--prefs-only' in sys.argv:
         time.sleep(8)
         evaluate("global.forma=Main.extensionManager.lookup('forma-widgets@forma.desktop').stateObj;global.s=global.forma._settings;global.s.get_boolean('panel-mode') && global.s.get_boolean('visible') && global.s.get_boolean('locked') && global.s.get_boolean('snap') && !global.s.get_boolean('resize-mode') && !global.s.get_boolean('use-24h') && global.s.get_boolean('adaptive-colors') && global.s.get_boolean('adaptive-blur') && global.s.get_boolean('adaptive-opacity') && global.s.get_boolean('playful') && global.s.get_int('pill-depth')===0 && global.forma._cards.map(c=>c._formaId).sort().join(',')==='calendar,clock,weather'")

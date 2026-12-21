@@ -5,6 +5,8 @@ import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 import Pango from 'gi://Pango';
 import {CitySuggestions} from './citySuggestions.js';
+import {FormaUpdater} from './updater.js';
+import {RELEASE_PAGE} from './updateModel.js';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {IDS, NAMES, SHAPES, PALETTES, readConfig, updateConfig, resetWidget} from './model.js';
 import {readReminders,reminderTime} from './pillModel.js';
@@ -22,7 +24,9 @@ export default class FormaPreferences extends ExtensionPreferences {
         const appearance = new Adw.PreferencesPage({title: 'Appearance', icon_name: 'applications-graphics-symbolic'});
         const everyday = new Adw.PreferencesPage({title: 'Everyday', icon_name: 'starred-symbolic'});
         const widgets = new Adw.PreferencesPage({title: 'Widgets', icon_name: 'view-grid-symbolic'});
-        for (const page of [desktop, appearance, everyday, widgets]) window.add(page);
+        const about = new Adw.PreferencesPage({title: 'About', icon_name: 'help-about-symbolic'});
+        for (const page of [desktop, appearance, everyday, widgets, about]) window.add(page);
+        this._updatesPage(window, about);
         const layout = new Adw.PreferencesGroup({title: 'Desktop widgets',
             description: 'Arrange and resize widgets directly on your desktop.'});
         const panel = new Adw.PreferencesGroup({title: 'Panel &amp; pill',
@@ -154,6 +158,54 @@ export default class FormaPreferences extends ExtensionPreferences {
             row.connect('activated', () => window.present_subpage(subpage));
             widgetList.add(row);
         }
+    }
+
+    _updatesPage(window, page) {
+        const group = new Adw.PreferencesGroup({title: 'Forma updates',
+            description: 'Checks GitHub Releases when Studio opens. Updates are installed only when you choose.'});
+        page.add(group);
+        const row = new Adw.ActionRow({title: `Forma · version ${this.metadata.version}`,
+            subtitle: 'Check for updates', subtitle_lines: 0, use_markup: false});
+        const check = new Gtk.Button({label: 'Check', valign: Gtk.Align.CENTER});
+        const install = new Gtk.Button({label: 'Update', valign: Gtk.Align.CENTER, visible: false,
+            css_classes: ['suggested-action']});
+        row.add_suffix(check); row.add_suffix(install); group.add(row);
+        const link = new Gtk.LinkButton({label: 'View releases', uri: RELEASE_PAGE, halign: Gtk.Align.START});
+        group.add(link);
+        const updater = new FormaUpdater(this.metadata.version);
+        let closed = false, working = false, installing = false, candidate = null;
+        const lookup = async () => {
+            if (working) return;
+            working = true; check.sensitive = false; install.visible = false;
+            row.subtitle = 'Checking GitHub…';
+            try {
+                candidate = await updater.check();
+                if (closed) return;
+                if (candidate.newer) {
+                    row.subtitle = `Version ${candidate.version} is available · installed ${this.metadata.version}`;
+                    install.visible = true;
+                } else row.subtitle = `Version ${this.metadata.version} is up to date`;
+            } catch (error) {
+                if (!closed) row.subtitle = `Could not check for updates: ${error.message}`;
+            } finally {working = false; if (!closed) check.sensitive = true;}
+        };
+        check.connect('clicked', lookup);
+        install.connect('clicked', async () => {
+            if (working || !candidate?.newer) return;
+            working = true; installing = true; check.sensitive = false; install.sensitive = false;
+            row.subtitle = 'Downloading and checking the update…';
+            try {
+                await updater.install(candidate);
+                if (!closed) {row.subtitle = 'Update installed. Log out and back in to use it.'; install.visible = false;}
+            } catch (error) {
+                if (!closed) row.subtitle = `Update failed: ${error.message}`;
+            } finally {working = false; installing = false; if (!closed) {check.sensitive = true; install.sensitive = true;}}
+        });
+        window.connect('close-request', () => {
+            if (installing) return true;
+            closed = true; updater.destroy(); return false;
+        });
+        lookup();
     }
 
     _widgetPage(page, settings, id) {

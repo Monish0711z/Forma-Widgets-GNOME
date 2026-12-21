@@ -6,6 +6,7 @@ These notes are a map for inspecting Forma, not a certificate or a claim that it
 
 | Area | Behavior to verify | Source |
 | --- | --- | --- |
+| Updates | Opening Forma Studio checks GitHub Releases. An update downloads the selected GitHub release asset only after the user chooses Update; it checks the release checksum, package metadata and a local GitHub-install marker before invoking `gnome-extensions`. | `updater.js`, `updateModel.js`, `activate.py` |
 | Weather | City suggestions and city lookup send entered text to Open-Meteo; forecasts send selected coordinates. The selected city, coordinates and weather cache are kept in GSettings. | `citySuggestions.js`, `weather.js`, schema |
 | Lyrics | For a playing Spotify track, a request to LRCLIB can include title, artist, album and duration. | `lyrics.js`, `lyricsModel.js` |
 | Media and artwork | Local MPRIS players are discovered and controlled over the session D-Bus. Artwork can be loaded from a local file or requested from a player-provided HTTPS URL. | `media.js` |

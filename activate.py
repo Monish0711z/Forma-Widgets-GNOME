@@ -1,5 +1,6 @@
 """Preserve the enabled extension list and activate Forma at the next login."""
 import json
+import hashlib
 import shutil
 from pathlib import Path
 from gi.repository import Gio
@@ -27,6 +28,10 @@ if uuid not in updated:
 settings.set_strv('enabled-extensions', updated)
 Gio.Settings.sync()
 data_dir = Path.home() / '.local/share'
+installed_metadata = data_dir / 'gnome-shell/extensions' / uuid / 'metadata.json'
+marker = data_dir / 'forma/github-install.json'
+marker.parent.mkdir(parents=True, exist_ok=True)
+marker.write_text(json.dumps({'source': 'github', 'metadataSha256': hashlib.sha256(installed_metadata.read_bytes()).hexdigest()}))
 icon = data_dir / 'icons/hicolor/512x512/apps/forma-studio.png'
 icon.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(Path(__file__).parent / 'docs/branding/forma-studio.png', icon)
